@@ -10,10 +10,9 @@ export const MODEL_OPTIONS: ModelOption[] = [
     id: NOS_GALICIAN_MODEL_ID,
     name: 'PROXECTO NÓS',
     badge: 'GALEGO NATIVO ★',
-    sizeLabel: '~600 MB',
+    sizeLabel: '~1 GB',
     description: 'Adestrado en galego oral real (Proxecto Nós / ALIA). O mellor para galego.',
     recommended: true,
-    webgpuPreferred: true,
   },
   {
     id: 'onnx-community/whisper-tiny',

@@ -13,6 +13,7 @@ import type {
   WorkerOutboundMessage,
 } from '../types';
 import { sanitizeWhisperText } from '../utils/srt';
+import { segmentSpeechByPauses } from '../utils/vadSegmenter';
 
 // Always fetch from Hugging Face CDN and cache locally in browser Cache API
 env.allowLocalModels = false;
@@ -232,8 +233,16 @@ async function loadWhisperPipeline(
 ) {
   const { hasWebGPU, hasF16, isMobile } = await detectCapabilities();
 
-  const shouldTryWebGPU =
-    preferredBackend === 'webgpu'
+  const isNosGalician = modelId === NOS_GALICIAN_MODEL_ID;
+  const isTurbo =
+    modelId === 'onnx-community/whisper-large-v3-turbo' || isNosGalician;
+
+  // Proxecto Nós ONNX repo has NO encoder_model_fp16.onnx, and q4/q4f16 on Whisper's
+  // 32-layer audio encoder overflows into gibberish. Using q8 encoder (int8 weights + fp32
+  // activations) + q4 decoder on multi-threaded WASM SIMD guarantees clean Galician output.
+  const shouldTryWebGPU = isNosGalician
+    ? false
+    : preferredBackend === 'webgpu'
       ? hasWebGPU
       : preferredBackend === 'auto'
         ? hasWebGPU && !isMobile
@@ -253,34 +262,21 @@ async function loadWhisperPipeline(
 
   const progress_callback = makeProgressCallback(
     'loading-model',
-    'Baixando modelo Whisper (só a 1ª vez, logo queda en caché)...',
+    isNosGalician
+      ? 'Baixando modelo galego de Proxecto Nós (só a 1ª vez)...'
+      : 'Baixando modelo Whisper (só a 1ª vez, logo queda en caché)...',
     targetBackend
   );
 
-  const isNosGalician = modelId === NOS_GALICIAN_MODEL_ID;
-  const isTurbo =
-    modelId === 'onnx-community/whisper-large-v3-turbo' || isNosGalician;
-
   if (shouldTryWebGPU) {
     try {
-      // Exact ONNX quantization files verified on Hugging Face:
-      // - Proxecto Nós ONNX has q4f16 (600 MB) and q4 (800 MB), NO encoder_model_fp16.onnx!
-      // - whisper-large-v3-turbo uses fp16 encoder + q4 decoder when shader-f16 is supported.
-      // - tiny/base/small use fp32 encoder + q4 decoder (avoids fp16 NaNs on diverse GPUs).
-      const webgpuDtype = isNosGalician
-        ? {
-            encoder_model: hasF16 ? ('q4f16' as const) : ('q4' as const),
-            decoder_model_merged: hasF16 ? ('q4f16' as const) : ('q4' as const),
-          }
-        : {
-            encoder_model:
-              hasF16 && isTurbo ? ('fp16' as const) : ('fp32' as const),
-            decoder_model_merged: 'q4' as const,
-          };
-
       const pipe = await pipeline('automatic-speech-recognition', modelId, {
         device: 'webgpu',
-        dtype: webgpuDtype,
+        dtype: {
+          encoder_model:
+            hasF16 && isTurbo ? ('fp16' as const) : ('fp32' as const),
+          decoder_model_merged: 'q4' as const,
+        },
         progress_callback,
       });
       cachedAsrPipe = pipe;
@@ -297,10 +293,10 @@ async function loadWhisperPipeline(
     }
   }
 
-  // On CPU/WASM: use q4 for giant Turbo/Nós models (~800 MB instead of 1.6 GB q8!),
-  // and q8 for tiny/base/small (fast SIMD int8).
+  // Always keep encoder at q8 (never q4!) so Whisper audio features never corrupt,
+  // while using q4 on the decoder for large-v3-turbo / Proxecto Nós to save ~580 MB RAM.
   const wasmDtype = isTurbo
-    ? { encoder_model: 'q4' as const, decoder_model_merged: 'q4' as const }
+    ? { encoder_model: 'q8' as const, decoder_model_merged: 'q4' as const }
     : { encoder_model: 'q8' as const, decoder_model_merged: 'q8' as const };
 
   const pipe = await pipeline('automatic-speech-recognition', modelId, {
@@ -379,22 +375,35 @@ async function handleTranscribe(
   }
 
   const totalDuration = audio.length / SAMPLE_RATE;
+  const isNosGalician = modelId === NOS_GALICIAN_MODEL_ID;
 
-  // 30-second native Whisper windows (2s overlap)
-  const WINDOW_SEC = 30;
-  const OVERLAP_SEC = 2;
-  const STEP_SEC = WINDOW_SEC - OVERLAP_SEC;
-
-  const windows: Array<{ startSec: number; endSec: number }> = [];
-  if (totalDuration <= WINDOW_SEC + 2) {
-    windows.push({ startSec: 0, endSec: totalDuration });
+  // Proxecto Nós was fine-tuned on (audio, text) pairs WITHOUT timestamp tokens
+  // (generation_config.return_timestamps = false), so we segment by natural pauses
+  // into 4s–14s utterances and run with return_timestamps: false!
+  // Standard Whisper models keep 30s windows with native timestamps.
+  let windows: Array<{ startSec: number; endSec: number }> = [];
+  if (isNosGalician) {
+    windows = segmentSpeechByPauses(audio, SAMPLE_RATE, {
+      minChunkSec: 3.5,
+      idealMaxSec: 11.0,
+      hardMaxSec: 16.0,
+      minPauseSec: 0.45,
+    });
   } else {
-    let cursor = 0;
-    while (cursor < totalDuration) {
-      const end = Math.min(totalDuration, cursor + WINDOW_SEC);
-      windows.push({ startSec: cursor, endSec: end });
-      if (end >= totalDuration) break;
-      cursor += STEP_SEC;
+    const WINDOW_SEC = 30;
+    const OVERLAP_SEC = 2;
+    const STEP_SEC = WINDOW_SEC - OVERLAP_SEC;
+
+    if (totalDuration <= WINDOW_SEC + 2) {
+      windows.push({ startSec: 0, endSec: totalDuration });
+    } else {
+      let cursor = 0;
+      while (cursor < totalDuration) {
+        const end = Math.min(totalDuration, cursor + WINDOW_SEC);
+        windows.push({ startSec: cursor, endSec: end });
+        if (end >= totalDuration) break;
+        cursor += STEP_SEC;
+      }
     }
   }
 
@@ -448,11 +457,11 @@ async function handleTranscribe(
       language && language !== 'auto' ? language : 'galician';
 
     const options: Record<string, unknown> = {
-      return_timestamps: true,
+      return_timestamps: !isNosGalician,
       task: 'transcribe',
       language: effectiveLanguage,
       // Prevent runaway repetition loops ("o que é o que é...", "no, no, no...")
-      max_new_tokens: 220,
+      max_new_tokens: isNosGalician ? 160 : 220,
       no_repeat_ngram_size: 4,
       repetition_penalty: 1.08,
     };

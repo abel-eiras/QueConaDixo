@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInteractiveDemo } from '../demoData';
 import { clusterSpeakers } from '../diarization';
 import { buildSrtContent, formatSrtTimestamp, sanitizeWhisperText } from '../srt';
+import { segmentSpeechByPauses } from '../vadSegmenter';
 import { encodeAudioSliceToWav } from '../wavEncoder';
 
 describe('SRT formatting & unified export', () => {
@@ -83,5 +84,17 @@ describe('WAV audio clip encoder', () => {
     expect(riff).toBe('RIFF');
     expect(wave).toBe('WAVE');
     expect(buf.byteLength).toBeGreaterThan(44);
+  });
+});
+
+describe('Pause-based VAD speech segmenter', () => {
+  it('splits speech utterances separated by pauses cleanly', () => {
+    const demo = createInteractiveDemo('gl');
+    const chunks = segmentSpeechByPauses(demo.pcm);
+    expect(chunks.length).toBeGreaterThanOrEqual(2);
+    for (const c of chunks) {
+      expect(c.endSec).toBeGreaterThan(c.startSec);
+      expect(c.endSec - c.startSec).toBeLessThanOrEqual(16.5);
+    }
   });
 });
