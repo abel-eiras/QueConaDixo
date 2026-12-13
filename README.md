@@ -13,7 +13,7 @@
 - **Multilingüe e preparado para chapas longas (1 h+):** usa **Whisper ONNX** vía `@huggingface/transformers` acelerado por **WebGPU** (con modo compatible en CPU/WASM) procesando por bloques para non rebentar a memoria e poder cancelar cando queiras.
 - **Identificación de varias voces (diarización):** extrae huellas de voz con **WavLM** e agrupa quen fala en cada momento. Por cada voz detectada podes **escoitar un anaco real do audio**, ler o que dixo e poñerlle o seu nome real (actualízase todo ao instante).
 - **Dous modos de uso (`LERDO` e `PRO`):**
-  - **🐣 LERDO (por defecto):** soltas o arquivo, decides se queres separar voces e dálle ao botón. Cero complicacións.
+  - **🐣 LERDO (por defecto):** soltas o arquivo, escolles o idioma no que falan, decides se queres separar voces e dálle ao botón. Cero complicacións.
   - **🎛️ PRO:** panel completo para elixir idioma do audio, motor (`AUTO`, `CPU/WASM`, `WebGPU`), tamaño do modelo Whisper (`Tiny`, `Base`, `Small`, `Large v3 Turbo`), reagrupado instantáneo do número de voces e vista SRT exacta.
 - **Dous idiomas de interface:** **Galego** (por defecto) e **Español**.
 - **Exportación unificada baseada en SRT:**

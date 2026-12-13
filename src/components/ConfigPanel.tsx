@@ -66,6 +66,25 @@ export function ConfigPanel({
             {isMobile ? t.lerdoIntroMobile : t.lerdoIntro}
           </p>
 
+          <div className="field-group" style={{ marginBottom: 16 }}>
+            <label htmlFor="lerdo-language-select" className="field-label">
+              {t.audioLangLabel}
+            </label>
+            <select
+              id="lerdo-language-select"
+              className="brut-select"
+              value={language}
+              disabled={isBusy}
+              onChange={(e) => onLanguageChange(e.target.value)}
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.flag} {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div style={{ marginBottom: 20 }}>
             <div
               className={`brut-check-card ${enableDiarization ? 'checked-voices' : ''}`}

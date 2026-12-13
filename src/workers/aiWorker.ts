@@ -300,13 +300,14 @@ async function handleTranscribe(
       detail: `Motor: ${backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'} · ${Math.round(win.startSec)}s – ${Math.round(win.endSec)}s`,
     });
 
+    const effectiveLanguage =
+      language && language !== 'auto' ? language : 'galician';
+
     const options: Record<string, unknown> = {
       return_timestamps: true,
       task: 'transcribe',
+      language: effectiveLanguage,
     };
-    if (language && language !== 'auto') {
-      options.language = language;
-    }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let output: any;

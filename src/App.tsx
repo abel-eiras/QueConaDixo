@@ -67,7 +67,10 @@ export function App() {
   const [decodingMessage, setDecodingMessage] = useState('');
 
   // Config state
-  const [language, setLanguage] = useState<string>('auto');
+  const [language, setLanguage] = useState<string>(() =>
+    readStoredLang() === 'es' ? 'spanish' : 'galician'
+  );
+  const [languageTouched, setLanguageTouched] = useState<boolean>(false);
   const [modelId, setModelId] = useState<ModelId>(() =>
     /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
       navigator.userAgent
@@ -263,7 +266,6 @@ export function App() {
           ? 'onnx-community/whisper-tiny'
           : 'onnx-community/whisper-base'
         : modelId;
-    const chosenLanguage = uiMode === 'lerdo' ? 'auto' : language;
     const chosenBackend: ComputeBackend =
       uiMode === 'lerdo' ? (isMobile ? 'wasm' : 'auto') : preferredBackend;
 
@@ -271,7 +273,7 @@ export function App() {
       type: 'transcribe',
       audio: pcmRef.current,
       modelId: chosenModel,
-      language: chosenLanguage,
+      language,
       enableDiarization,
       preferredBackend: chosenBackend,
     });
@@ -381,7 +383,12 @@ export function App() {
         uiMode={uiMode}
         isBusy={isBusy}
         hasWebGPU={hasWebGPU}
-        onChangeLang={setUiLang}
+        onChangeLang={(nextLang) => {
+          setUiLang(nextLang);
+          if (!languageTouched) {
+            setLanguage(nextLang === 'es' ? 'spanish' : 'galician');
+          }
+        }}
         onChangeMode={setUiMode}
         onLoadDemo={handleLoadDemo}
       />
@@ -426,7 +433,10 @@ export function App() {
         isBusy={isBusy}
         hasWebGPU={hasWebGPU}
         isMobile={isMobile}
-        onLanguageChange={setLanguage}
+        onLanguageChange={(next) => {
+          setLanguage(next);
+          setLanguageTouched(true);
+        }}
         onModelChange={setModelId}
         onBackendChange={setPreferredBackend}
         onToggleDiarization={setEnableDiarization}

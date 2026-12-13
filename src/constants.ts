@@ -37,13 +37,12 @@ export const MODEL_OPTIONS: ModelOption[] = [
 ];
 
 export const LANGUAGE_OPTIONS: LanguageOption[] = [
-  { code: 'auto', label: 'Detectar automaticamente / automáticamente', flag: '🌐' },
   { code: 'galician', label: 'Galego', flag: '🌊' },
   { code: 'spanish', label: 'Español', flag: '🇪🇸' },
-  { code: 'catalan', label: 'Català', flag: '🟨' },
-  { code: 'basque', label: 'Euskara', flag: '🟩' },
   { code: 'english', label: 'English', flag: '🇬🇧' },
   { code: 'portuguese', label: 'Português', flag: '🇵🇹' },
+  { code: 'catalan', label: 'Català', flag: '🟨' },
+  { code: 'basque', label: 'Euskara', flag: '🟩' },
   { code: 'french', label: 'Français', flag: '🇫🇷' },
   { code: 'german', label: 'Deutsch', flag: '🇩🇪' },
   { code: 'italian', label: 'Italiano', flag: '🇮🇹' },

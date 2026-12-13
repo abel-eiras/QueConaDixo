@@ -148,9 +148,9 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DÁLLE AO BOTÓN E A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIÓNS',
     lerdoIntro:
-      'Xa escollemos por ti o idioma automático e o motor equilibrado para que non teñas que pensar. Decide se queres separar voces e dálle caña:',
+      'Escolle o idioma no que falan no audio, decide se queres separar voces e dálle caña:',
     lerdoIntroMobile:
-      'Detectamos móbil: activamos o modo lixeiro en CPU (máis estable e sen colgar o teléfono). Decide se queres separar voces e dálle caña:',
+      'Detectamos móbil (modo lixeiro en CPU para que non se colgue). Escolle o idioma do audio e dálle caña:',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por se falaban varios e queres escoitar un anaco de cada un para poñerlle nome.',
@@ -285,9 +285,9 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DALE AL BOTÓN Y A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIONES',
     lerdoIntro:
-      'Ya hemos elegido por ti el idioma automático y el motor equilibrado para que no tengas que pensar. Decide si quieres separar voces y dale caña:',
+      'Elige el idioma en el que hablan en el audio, decide si quieres separar voces y dale caña:',
     lerdoIntroMobile:
-      'Detectamos móvil: activamos el modo ligero en CPU (más estable y sin colgar el teléfono). Decide si quieres separar voces y dale caña:',
+      'Detectamos móvil (modo ligero en CPU para que no se cuelgue). Elige el idioma del audio y dale caña:',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por si hablaban varios y quieres escuchar un trocito de cada uno para ponerle nombre.',
