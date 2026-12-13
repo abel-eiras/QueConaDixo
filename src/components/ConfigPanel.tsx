@@ -1,4 +1,4 @@
-import { Check, Play, Smartphone, Users } from 'lucide-react';
+import { AlertTriangle, Check, Play, Smartphone, Users } from 'lucide-react';
 import { LANGUAGE_OPTIONS, MODEL_OPTIONS, NOS_GALICIAN_MODEL_ID } from '../constants';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
 import type { ComputeBackend, ModelId } from '../types';
@@ -287,6 +287,20 @@ export function ConfigPanel({
               );
             })}
           </div>
+
+          {language === 'galician' && modelId !== NOS_GALICIAN_MODEL_ID && (
+            <div
+              className="mobile-notice"
+              role="alert"
+              style={{ marginTop: 4, marginBottom: 6, background: '#ff4d2e', color: '#ffffff' }}
+            >
+              <AlertTriangle size={22} strokeWidth={2.5} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <div className="mobile-notice-title">{t.galicianModelWarningTitle}</div>
+                <div className="mobile-notice-body">{t.galicianModelWarningBody}</div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div style={{ marginBottom: 20 }}>

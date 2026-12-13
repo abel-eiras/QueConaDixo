@@ -39,6 +39,8 @@ export interface UiStrings {
   lerdoIntroMobile: string;
   mobileNoticeTitle: string;
   mobileNoticeBody: string;
+  galicianModelWarningTitle: string;
+  galicianModelWarningBody: string;
   lerdoVoicesTitle: string;
   lerdoVoicesSub: string;
   lerdoCta: string;
@@ -159,7 +161,10 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
       'Escolle o idioma no que falan no audio, decide se queres separar voces e dálle caña:',
     mobileNoticeTitle: 'OLLO: ESTÁS NO MÓBIL',
     mobileNoticeBody:
-      'Aquí tiramos do motor RÁPIDO para non fritir o teléfono nin quedar sen memoria. As transcricións melloran moitísimo nun ordenador (onde en galego usa o modelo oficial de Proxecto Nós).',
+      'No móbil non cabe o modelo de Proxecto Nós e usamos un motor lixeiro. As versións que non son Proxecto Nós NON son válidas para audios nin vídeos en galego: para galego ábreo sempre nun ordenador.',
+    galicianModelWarningTitle: 'AVISO PARA GALEGO',
+    galicianModelWarningBody:
+      'As versións que non son PROXECTO NÓS non son válidas para audios ou vídeos en galego (mesturan portuñol e estragan palabras). Escolle PROXECTO NÓS arriba para transcribir galego coma Deus manda.',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por se falaban varios e queres escoitar un anaco de cada un para poñerlle nome.',
@@ -310,7 +315,10 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
       'Elige el idioma en el que hablan en el audio, decide si quieres separar voces y dale caña:',
     mobileNoticeTitle: 'OJO: ESTÁS EN EL MÓVIL',
     mobileNoticeBody:
-      'Aquí tiramos del motor RÁPIDO para no freír el teléfono ni quedarte sin memoria. Las transcripciones mejoran muchísimo en un ordenador (donde en gallego usa el modelo oficial de Proxecto Nós).',
+      'En el móvil no cabe el modelo de Proxecto Nós y usamos un motor ligero. Las versiones que no son Proxecto Nós NO son válidas para audios ni vídeos en gallego: para gallego ábrelo siempre en un ordenador.',
+    galicianModelWarningTitle: 'AVISO PARA GALLEGO',
+    galicianModelWarningBody:
+      'Las versiones que no son PROXECTO NÓS no son válidas para audios o vídeos en gallego (mezclan portuñol y destrozan palabras). Elige PROXECTO NÓS arriba para transcribir gallego como es debido.',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por si hablaban varios y quieres escuchar un trocito de cada uno para ponerle nombre.',
