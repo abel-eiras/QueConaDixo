@@ -127,6 +127,26 @@ export function buildPlainTranscript(
   return paragraphs.join('\n\n');
 }
 
+/**
+ * Collapses runaway Whisper repetition loops such as
+ * "o que é o que é o que é..." or "no, no, no, no, no..." into a single clean phrase.
+ */
+export function sanitizeWhisperText(raw: string): string {
+  let text = raw.replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+
+  // Collapse repeated phrase/punctuated loops like "-Pero que... -Pero que... -Pero que..."
+  text = text.replace(/(.{3,40}?)(?:\s+\1){2,}/giu, '$1');
+
+  // Collapse any 1..6-word sequence repeated 3+ consecutive times ("o que é o que é o que é...")
+  text = text.replace(
+    /\b((?:[\p{L}\p{N}'-]+[\s,.;:!?-]*){1,6}?)(?:\s*\1){2,}/giu,
+    '$1'
+  );
+
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 export function getBaseFileName(fileName: string): string {
   const stripped = fileName.replace(/\.[^/.]+$/, '').trim();
   const safe = stripped

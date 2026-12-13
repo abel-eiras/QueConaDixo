@@ -12,6 +12,7 @@ import type {
   WorkerInboundMessage,
   WorkerOutboundMessage,
 } from '../types';
+import { sanitizeWhisperText } from '../utils/srt';
 
 // Always fetch from Hugging Face CDN and cache locally in browser Cache API
 env.allowLocalModels = false;
@@ -324,7 +325,7 @@ async function loadSpeakerEmbeddingModel() {
 }
 
 function cleanSegmentText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return sanitizeWhisperText(text);
 }
 
 /**
@@ -432,8 +433,10 @@ async function handleTranscribe(
       return_timestamps: true,
       task: 'transcribe',
       language: effectiveLanguage,
-      // Cap tokens per 30s chunk so Whisper can NEVER spiral into an endless hallucination loop
+      // Prevent runaway repetition loops ("o que é o que é...", "no, no, no...")
       max_new_tokens: 220,
+      no_repeat_ngram_size: 4,
+      repetition_penalty: 1.08,
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -478,8 +481,8 @@ async function handleTranscribe(
           ? ch.timestamp[1]
           : Math.min(win.endSec - win.startSec, relStart + 4);
 
-      const absStart = Math.max(0, win.startSec + relStart);
-      const absEnd = Math.min(
+      let absStart = Math.max(0, win.startSec + relStart);
+      let absEnd = Math.min(
         totalDuration,
         Math.max(absStart + 0.2, win.startSec + relEnd)
       );
@@ -490,11 +493,16 @@ async function handleTranscribe(
         if (midpoint <= prev.end - 0.35) {
           continue;
         }
-        if (
-          absStart < prev.end + 1.0 &&
-          prev.text.toLowerCase() === text.toLowerCase()
-        ) {
+        // Drop consecutive identical hallucinated lines (e.g. "O que?", "E xa.", "O que é o votar?")
+        const normPrev = prev.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+        const normCurr = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+        if (normCurr.length > 0 && normPrev === normCurr) {
           continue;
+        }
+        // Ensure strictly monotonic, non-overlapping SRT timestamps across 30s block seams
+        if (absStart < prev.end) {
+          absStart = prev.end;
+          absEnd = Math.min(totalDuration, Math.max(absStart + 0.2, absEnd));
         }
       }
 

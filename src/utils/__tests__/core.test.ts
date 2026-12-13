@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInteractiveDemo } from '../demoData';
 import { clusterSpeakers } from '../diarization';
-import { buildSrtContent, formatSrtTimestamp } from '../srt';
+import { buildSrtContent, formatSrtTimestamp, sanitizeWhisperText } from '../srt';
 import { encodeAudioSliceToWav } from '../wavEncoder';
 
 describe('SRT formatting & unified export', () => {
@@ -23,6 +23,18 @@ describe('SRT formatting & unified export', () => {
     expect(srt).toContain('1\n00:00:00,400 --> 00:00:05,200\n[Ana] ');
     expect(srt).toContain('[Carlos] ');
     expect(srt).toContain('[Lucía] ');
+  });
+
+  it('collapses runaway Whisper repetition loops', () => {
+    const looped =
+      'e a contorna, o que é o que é o que é o que é o que é o que é';
+    const cleaned = sanitizeWhisperText(looped);
+    expect(cleaned.length).toBeLessThan(35);
+    expect(cleaned).toContain('o que é');
+
+    const repeatedDash =
+      '-Pero que... -Pero que... -Pero que... -Pero que... -Pero que...';
+    expect(sanitizeWhisperText(repeatedDash)).toBe('-Pero que...');
   });
 });
 
