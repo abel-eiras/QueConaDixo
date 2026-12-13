@@ -22,6 +22,43 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      if (
+        !window.crossOriginIsolated &&
+        'serviceWorker' in navigator &&
+        (window.location.protocol === 'https:' ||
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1')
+      ) {
+        navigator.serviceWorker
+          .register('./coi-serviceworker.js')
+          .then(function (reg) {
+            reg.addEventListener('updatefound', function () {
+              const sw = reg.installing;
+              if (!sw) return;
+              sw.addEventListener('statechange', function () {
+                if (
+                  sw.state === 'activated' &&
+                  !window.crossOriginIsolated &&
+                  !sessionStorage.getItem('coi_reloaded')
+                ) {
+                  sessionStorage.setItem('coi_reloaded', '1');
+                  window.location.reload();
+                }
+              });
+            });
+            if (
+              reg.active &&
+              !window.crossOriginIsolated &&
+              !sessionStorage.getItem('coi_reloaded')
+            ) {
+              sessionStorage.setItem('coi_reloaded', '1');
+              window.location.reload();
+            }
+          })
+          .catch(function () {});
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

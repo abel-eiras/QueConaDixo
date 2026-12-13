@@ -76,6 +76,10 @@ export interface UiStrings {
   stageDefault: string;
   cancelBtn: string;
   cancelledMsg: string;
+  etaRemaining: (clock: string) => string;
+  stallRescueHint: string;
+  stallRescueBtn: string;
+  webgpuTimeoutFallback: string;
   initWhisperMsg: string;
   initWhisperDetail: string;
 
@@ -218,6 +222,11 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     stageDefault: 'PROCESANDO',
     cancelBtn: 'PARAR ISTO',
     cancelledMsg: 'Proceso cancelado. Aquí non pasou nada.',
+    etaRemaining: (clock) => `~${clock} restantes`,
+    stallRescueHint: 'Este bloque está tardando demasiado. Podes saltar ao modo rápido en CPU:',
+    stallRescueBtn: 'REINICIAR EN MODO RÁPIDO (CPU)',
+    webgpuTimeoutFallback:
+      'WebGPU quedou atascado neste navegador (>45s sen avanzar). Cambiando automaticamente a CPU/WASM...',
     initWhisperMsg: 'Arrancando o motor Whisper no teu navegador...',
     initWhisperDetail: 'Sen subir nin un byte a Internet',
 
@@ -358,6 +367,11 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     stageDefault: 'PROCESANDO',
     cancelBtn: 'PARAR ESTO',
     cancelledMsg: 'Proceso cancelado. Aquí no ha pasado nada.',
+    etaRemaining: (clock) => `~${clock} restantes`,
+    stallRescueHint: 'Este bloque está tardando demasiado. Puedes saltar al modo rápido en CPU:',
+    stallRescueBtn: 'REINICIAR EN MODO RÁPIDO (CPU)',
+    webgpuTimeoutFallback:
+      'WebGPU se quedó atascado en este navegador (>45s sin avanzar). Cambiando automáticamente a CPU/WASM...',
     initWhisperMsg: 'Arrancando el motor Whisper en tu navegador...',
     initWhisperDetail: 'Sin subir ni un byte a Internet',
 

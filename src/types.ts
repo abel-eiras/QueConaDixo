@@ -80,6 +80,8 @@ export interface WorkerProgressEvent {
   percent: number;
   message: string;
   detail?: string;
+  backend?: 'webgpu' | 'wasm';
+  etaSeconds?: number | null;
   downloadFile?: DownloadFileProgress;
   partialSegments?: TranscriptSegment[];
 }
@@ -105,6 +107,7 @@ export interface WorkerReadyEvent {
   hasWebGPU: boolean;
   hasF16: boolean;
   isMobile: boolean;
+  wasmThreads: number;
 }
 
 export type WorkerOutboundMessage =

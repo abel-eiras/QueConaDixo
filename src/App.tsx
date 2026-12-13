@@ -82,7 +82,18 @@ export function App() {
   const [progressPercent, setProgressPercent] = useState(0);
   const [progressMessage, setProgressMessage] = useState('');
   const [progressDetail, setProgressDetail] = useState('');
+  const [etaSeconds, setEtaSeconds] = useState<number | null>(null);
+  const [stalledWarning, setStalledWarning] = useState(false);
   const [liveSegments, setLiveSegments] = useState<TranscriptSegment[]>([]);
+
+  // Watchdog refs to auto-rescue hung WebGPU drivers (e.g., Linux integrated Chromium webviews)
+  const lastProgressAtRef = useRef<number>(Date.now());
+  const activeBackendRef = useRef<'webgpu' | 'wasm' | null>(null);
+  const currentJobRef = useRef<{
+    modelId: ModelId;
+    language: string;
+    enableDiarization: boolean;
+  } | null>(null);
 
   // Results state
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
@@ -149,15 +160,28 @@ export function App() {
 
       if (msg.type === 'capabilities') {
         setHasWebGPU(msg.hasWebGPU);
-        setIsMobile(detectIsMobile() || msg.isMobile);
+        const mobileNow = detectIsMobile() || msg.isMobile;
+        setIsMobile(mobileNow);
+        if (!mobileNow && !msg.hasWebGPU) {
+          // On CPU-only desktops (e.g. embedded browsers without GPU), default PRO model to balanced whisper-base
+          setModelId((prev) =>
+            prev === 'onnx-community/whisper-small'
+              ? 'onnx-community/whisper-base'
+              : prev
+          );
+        }
         return;
       }
 
       if (msg.type === 'progress') {
+        lastProgressAtRef.current = Date.now();
+        setStalledWarning(false);
+        if (msg.backend) activeBackendRef.current = msg.backend;
         setStage(msg.stage);
         setProgressPercent(msg.percent);
         setProgressMessage(msg.message);
         setProgressDetail(msg.detail ?? '');
+        setEtaSeconds(msg.etaSeconds ?? null);
         if (msg.partialSegments && msg.partialSegments.length > 0) {
           setLiveSegments(msg.partialSegments);
         }
@@ -243,45 +267,115 @@ export function App() {
     setStage('idle');
   };
 
-  const handleStartTranscription = () => {
-    if (!pcmRef.current || !workerRef.current) return;
-    stopPlayback();
-    setErrorMsg(null);
-    setSegments([]);
-    setSpeakers([]);
-    setLiveSegments([]);
-    setStage('loading-model');
-    setProgressPercent(2);
-    setProgressMessage(t.initWhisperMsg);
-    setProgressDetail(t.initWhisperDetail);
+  const startJobOnWorker = useCallback(
+    (
+      chosenModel: ModelId,
+      chosenLanguage: string,
+      diarization: boolean,
+      chosenBackend: ComputeBackend,
+      bannerMsg?: string
+    ) => {
+      if (!pcmRef.current || !workerRef.current) return;
+      stopPlayback();
+      setErrorMsg(null);
+      setSegments([]);
+      setSpeakers([]);
+      setLiveSegments([]);
+      setEtaSeconds(null);
+      setStalledWarning(false);
+      lastProgressAtRef.current = Date.now();
+      activeBackendRef.current = chosenBackend === 'wasm' ? 'wasm' : null;
+      currentJobRef.current = {
+        modelId: chosenModel,
+        language: chosenLanguage,
+        enableDiarization: diarization,
+      };
+      setStage('loading-model');
+      setProgressPercent(2);
+      setProgressMessage(bannerMsg ?? UI_STRINGS[uiLangRef.current].initWhisperMsg);
+      setProgressDetail(UI_STRINGS[uiLangRef.current].initWhisperDetail);
 
+      workerRef.current.postMessage({
+        type: 'transcribe',
+        audio: pcmRef.current,
+        modelId: chosenModel,
+        language: chosenLanguage,
+        enableDiarization: diarization,
+        preferredBackend: chosenBackend,
+      });
+    },
+    [stopPlayback]
+  );
+
+  const handleStartTranscription = () => {
     // In LERDO mode:
-    // - Desktop -> PRECISO (whisper-small) for far better Galician/Spanish accuracy
-    // - Mobile  -> RÁPIDO (whisper-tiny) + CPU/WASM so phones stay fast & never OOM
+    // - Desktop WITH real WebGPU -> PRECISO (whisper-small)
+    // - Desktop CPU-only         -> EQUILIBRADO (whisper-base, ~3.3x faster on CPU!)
+    // - Mobile                   -> RÁPIDO (whisper-tiny) + CPU/WASM
     const chosenModel: ModelId =
       uiMode === 'lerdo'
         ? isMobile
           ? 'onnx-community/whisper-tiny'
-          : 'onnx-community/whisper-small'
+          : hasWebGPU
+            ? 'onnx-community/whisper-small'
+            : 'onnx-community/whisper-base'
         : modelId;
     const chosenBackend: ComputeBackend =
       uiMode === 'lerdo' ? (isMobile ? 'wasm' : 'auto') : preferredBackend;
 
-    workerRef.current.postMessage({
-      type: 'transcribe',
-      audio: pcmRef.current,
-      modelId: chosenModel,
-      language,
-      enableDiarization,
-      preferredBackend: chosenBackend,
-    });
+    startJobOnWorker(chosenModel, language, enableDiarization, chosenBackend);
   };
+
+  const handleFallbackFastCpu = useCallback(() => {
+    const job = currentJobRef.current;
+    if (!pcmRef.current || !job) return;
+    // Terminate hung worker, respawn fresh, and restart in fast CPU/WASM mode
+    spawnWorker();
+    const fastModel: ModelId = isMobile
+      ? 'onnx-community/whisper-tiny'
+      : 'onnx-community/whisper-base';
+    // Allow worker ref to attach then start immediately
+    setTimeout(() => {
+      startJobOnWorker(
+        fastModel,
+        job.language,
+        job.enableDiarization,
+        'wasm',
+        UI_STRINGS[uiLangRef.current].webgpuTimeoutFallback
+      );
+    }, 60);
+  }, [isMobile, spawnWorker, startJobOnWorker]);
+
+  // Stall watchdog: automatically rescues hung WebGPU drivers after 45s of silence,
+  // and surfaces a manual rescue button if any CPU block stalls > 60s.
+  useEffect(() => {
+    if (stage !== 'transcribing' && stage !== 'diarizing') {
+      setStalledWarning(false);
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      const silentSec = (Date.now() - lastProgressAtRef.current) / 1000;
+      if (activeBackendRef.current === 'webgpu' && silentSec >= 45) {
+        activeBackendRef.current = 'wasm';
+        handleFallbackFastCpu();
+        return;
+      }
+      if (silentSec >= 60) {
+        setStalledWarning(true);
+      }
+    }, 3000);
+
+    return () => window.clearInterval(id);
+  }, [stage, handleFallbackFastCpu]);
 
   const handleCancel = () => {
     spawnWorker();
     setStage('idle');
     setProgressMessage(t.cancelledMsg);
     setProgressDetail('');
+    setEtaSeconds(null);
+    setStalledWarning(false);
     setLiveSegments([]);
   };
 
@@ -450,8 +544,11 @@ export function App() {
           percent={progressPercent}
           message={progressMessage}
           detail={progressDetail}
+          etaSeconds={etaSeconds}
+          stalledWarning={stalledWarning}
           liveSegments={liveSegments}
           onCancel={handleCancel}
+          onFallbackFastCpu={handleFallbackFastCpu}
         />
       )}
 

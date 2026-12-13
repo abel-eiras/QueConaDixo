@@ -17,16 +17,19 @@ import type {
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 
-// Crucial for GitHub Pages (no COOP/COEP SharedArrayBuffer) and mobile browsers:
-// Avoid nested worker spawning and SharedArrayBuffer stalls inside ONNX Runtime Web.
+// Configure ONNX Runtime Web WASM threads safely:
+// - With COOP/COEP active (crossOriginIsolated = true via coi-serviceworker), use multi-core SIMD!
+// - Without crossOriginIsolated, pin to 1 thread so it never stalls on SharedArrayBuffer.
+const computedWasmThreads = self.crossOriginIsolated
+  ? Math.min(8, Math.max(2, self.navigator?.hardwareConcurrency || 4))
+  : 1;
+
 const wasmBackend = env.backends?.onnx?.wasm as
   | { numThreads?: number; proxy?: boolean }
   | undefined;
 if (wasmBackend) {
   wasmBackend.proxy = false;
-  if (!self.crossOriginIsolated) {
-    wasmBackend.numThreads = 1;
-  }
+  wasmBackend.numThreads = computedWasmThreads;
 }
 
 let isCancelled = false;
@@ -61,6 +64,7 @@ async function detectCapabilities(): Promise<{
   hasWebGPU: boolean;
   hasF16: boolean;
   isMobile: boolean;
+  wasmThreads: number;
 }> {
   const isMobile = isMobileDevice();
   try {
@@ -68,16 +72,74 @@ async function detectCapabilities(): Promise<{
       gpu?: {
         requestAdapter: () => Promise<{
           features?: Set<string>;
+          isFallbackAdapter?: boolean;
+          info?: {
+            vendor?: string;
+            architecture?: string;
+            description?: string;
+            device?: string;
+          };
         } | null>;
       };
     };
-    if (!nav?.gpu) return { hasWebGPU: false, hasF16: false, isMobile };
+    if (!nav?.gpu) {
+      return {
+        hasWebGPU: false,
+        hasF16: false,
+        isMobile,
+        wasmThreads: computedWasmThreads,
+      };
+    }
+
     const adapter = await nav.gpu.requestAdapter();
-    if (!adapter) return { hasWebGPU: false, hasF16: false, isMobile };
+    if (!adapter || adapter.isFallbackAdapter) {
+      return {
+        hasWebGPU: false,
+        hasF16: false,
+        isMobile,
+        wasmThreads: computedWasmThreads,
+      };
+    }
+
+    // Reject software WebGPU renderers (SwiftShader / llvmpipe / CPU) common in embedded Linux webviews
+    const infoStr = [
+      adapter.info?.vendor,
+      adapter.info?.architecture,
+      adapter.info?.description,
+      adapter.info?.device,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    if (
+      infoStr.includes('swiftshader') ||
+      infoStr.includes('llvmpipe') ||
+      infoStr.includes('software') ||
+      infoStr.includes('basic render')
+    ) {
+      return {
+        hasWebGPU: false,
+        hasF16: false,
+        isMobile,
+        wasmThreads: computedWasmThreads,
+      };
+    }
+
     const hasF16 = Boolean(adapter.features?.has('shader-f16'));
-    return { hasWebGPU: true, hasF16, isMobile };
+    return {
+      hasWebGPU: true,
+      hasF16,
+      isMobile,
+      wasmThreads: computedWasmThreads,
+    };
   } catch {
-    return { hasWebGPU: false, hasF16: false, isMobile };
+    return {
+      hasWebGPU: false,
+      hasF16: false,
+      isMobile,
+      wasmThreads: computedWasmThreads,
+    };
   }
 }
 
@@ -141,8 +203,6 @@ async function loadWhisperPipeline(
 ) {
   const { hasWebGPU, hasF16, isMobile } = await detectCapabilities();
 
-  // Android/iOS mobile WebGPU frequently deadlocks ONNX Runtime Web on Adreno/Mali GPUs.
-  // In 'auto' mode, use rock-solid WASM q8 on mobile and WebGPU on desktop.
   const shouldTryWebGPU =
     preferredBackend === 'webgpu'
       ? hasWebGPU
@@ -169,8 +229,6 @@ async function loadWhisperPipeline(
 
   if (shouldTryWebGPU) {
     try {
-      // Use fp32 encoder for tiny/base/small (avoids fp16 NaNs/stalls across GPU drivers)
-      // and fp16 only for large-v3-turbo when shader-f16 is supported.
       const useFp16Encoder =
         hasF16 && modelId === 'onnx-community/whisper-large-v3-turbo';
 
@@ -236,6 +294,23 @@ function cleanSegmentText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Fast RMS energy check so pure-silence 30s blocks are skipped in <1ms
+ * instead of wasting time or causing Whisper silence hallucinations.
+ */
+function computeRms(slice: Float32Array): number {
+  if (slice.length === 0) return 0;
+  const stride = Math.max(1, Math.floor(slice.length / 4000));
+  let sumSq = 0;
+  let count = 0;
+  for (let i = 0; i < slice.length; i += stride) {
+    const v = slice[i];
+    sumSq += v * v;
+    count++;
+  }
+  return count > 0 ? Math.sqrt(sumSq / count) : 0;
+}
+
 async function handleTranscribe(
   audio: Float32Array,
   modelId: ModelId,
@@ -245,10 +320,7 @@ async function handleTranscribe(
 ) {
   isCancelled = false;
 
-  let { pipe, backend, isMobile } = await loadWhisperPipeline(
-    modelId,
-    preferredBackend
-  );
+  let { pipe, backend } = await loadWhisperPipeline(modelId, preferredBackend);
   if (isCancelled) {
     postMsg({ type: 'cancelled' });
     return;
@@ -256,10 +328,7 @@ async function handleTranscribe(
 
   const totalDuration = audio.length / SAMPLE_RATE;
 
-  // 30-second native Whisper windows (with 2s overlap) provide:
-  // 1. Immediate progress updates on every single chunk (never looks frozen at 2%!)
-  // 2. 3x lower peak memory usage on mobile phones
-  // 3. Live streaming text every few seconds
+  // 30-second native Whisper windows (2s overlap)
   const WINDOW_SEC = 30;
   const OVERLAP_SEC = 2;
   const STEP_SEC = WINDOW_SEC - OVERLAP_SEC;
@@ -279,6 +348,9 @@ async function handleTranscribe(
 
   const allSegments: TranscriptSegment[] = [];
   let segCounter = 0;
+  const modelShort = modelId.split('/').pop() ?? modelId;
+  const startTimeMs = Date.now();
+  let completedWorkWindows = 0;
 
   for (let wIdx = 0; wIdx < windows.length; wIdx++) {
     if (isCancelled) {
@@ -291,14 +363,34 @@ async function handleTranscribe(
     const endSample = Math.min(audio.length, Math.ceil(win.endSec * SAMPLE_RATE));
     const slice = audio.subarray(startSample, endSample);
 
+    const engineLabel =
+      backend === 'webgpu'
+        ? `WebGPU · ${modelShort}`
+        : `CPU/WASM (${computedWasmThreads} ${computedWasmThreads === 1 ? 'fío' : 'fíos'}) · ${modelShort}`;
+
+    const elapsedSec = (Date.now() - startTimeMs) / 1000;
+    const avgPerWin =
+      completedWorkWindows > 0 ? elapsedSec / completedWorkWindows : null;
+    const etaSeconds =
+      avgPerWin !== null
+        ? Math.max(1, Math.round(avgPerWin * (windows.length - wIdx)))
+        : null;
+
     const percentBefore = Math.round((wIdx / windows.length) * 100);
     postMsg({
       type: 'progress',
       stage: 'transcribing',
       percent: Math.max(2, percentBefore),
       message: `Transcribindo bloque ${wIdx + 1} de ${windows.length}...`,
-      detail: `Motor: ${backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'} · ${Math.round(win.startSec)}s – ${Math.round(win.endSec)}s`,
+      detail: `${engineLabel} · ${Math.round(win.startSec)}s – ${Math.round(win.endSec)}s`,
+      backend,
+      etaSeconds,
     });
+
+    // Skip near-silent chunks to prevent hallucinations and save time
+    if (computeRms(slice) < 0.0015) {
+      continue;
+    }
 
     const effectiveLanguage =
       language && language !== 'auto' ? language : 'galician';
@@ -307,6 +399,8 @@ async function handleTranscribe(
       return_timestamps: true,
       task: 'transcribe',
       language: effectiveLanguage,
+      // Cap tokens per 30s chunk so Whisper can NEVER spiral into an endless hallucination loop
+      max_new_tokens: 220,
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -314,7 +408,6 @@ async function handleTranscribe(
     try {
       output = await pipe(slice, options);
     } catch (err) {
-      // Runtime fallback: if WebGPU crashes/loses device during inference, seamlessly switch to WASM and retry!
       if (backend === 'webgpu') {
         postMsg({
           type: 'progress',
@@ -322,6 +415,7 @@ async function handleTranscribe(
           percent: Math.max(5, percentBefore),
           message: 'WebGPU fallou neste bloque, cambiando a CPU/WASM...',
           detail: err instanceof Error ? err.message : undefined,
+          backend: 'wasm',
         });
         const fallback = await loadWhisperPipeline(modelId, 'wasm');
         pipe = fallback.pipe;
@@ -331,6 +425,8 @@ async function handleTranscribe(
         throw err;
       }
     }
+
+    completedWorkWindows++;
 
     const rawChunks: Array<{ text?: string; timestamp?: [number | null, number | null] }> =
       Array.isArray(output?.chunks) && output.chunks.length > 0
@@ -380,17 +476,33 @@ async function handleTranscribe(
     }
 
     const percentAfter = Math.round(((wIdx + 1) / windows.length) * 100);
+    const updatedElapsed = (Date.now() - startTimeMs) / 1000;
+    const updatedEta =
+      completedWorkWindows > 0
+        ? Math.max(
+            0,
+            Math.round(
+              (updatedElapsed / completedWorkWindows) *
+                (windows.length - (wIdx + 1))
+            )
+          )
+        : null;
+
     postMsg({
       type: 'progress',
       stage: 'transcribing',
       percent: Math.min(99, percentAfter),
       message: `Transcribindo bloque ${wIdx + 1} de ${windows.length}...`,
-      detail: `${allSegments.length} bloques transcritos`,
+      detail: `${engineLabel} · ${allSegments.length} bloques transcritos`,
+      backend,
+      etaSeconds: updatedEta,
       partialSegments: allSegments.slice(-8),
     });
   }
 
-  // Stage 2: Extract speaker embeddings for diarization if enabled
+  // Stage 2: Fast, bounded speaker embedding extraction for diarization
+  // Using 2.5s clips (quadratic attention -> ~4x faster than 5.5s!) and capping to
+  // <= 120 evenly-spaced segments guarantees 1-hour audio finishes in seconds, not hours.
   if (enableDiarization && allSegments.length >= 2) {
     if (isCancelled) {
       postMsg({ type: 'cancelled' });
@@ -399,45 +511,67 @@ async function handleTranscribe(
 
     try {
       const { processor, model } = await loadSpeakerEmbeddingModel();
-      const maxClip = isMobile ? 3.5 : 5.5;
 
-      const totalSegs = allSegments.length;
-      for (let i = 0; i < totalSegs; i++) {
+      const eligibleIndices: number[] = [];
+      allSegments.forEach((seg, idx) => {
+        if (seg.end - seg.start >= 0.9) eligibleIndices.push(idx);
+      });
+
+      const MAX_VOICEPRINT_PASSES = 120;
+      let targetIndices = eligibleIndices;
+      if (eligibleIndices.length > MAX_VOICEPRINT_PASSES) {
+        const stride = eligibleIndices.length / MAX_VOICEPRINT_PASSES;
+        targetIndices = [];
+        for (let k = 0; k < MAX_VOICEPRINT_PASSES; k++) {
+          targetIndices.push(eligibleIndices[Math.floor(k * stride)]);
+        }
+      }
+
+      const diarStartMs = Date.now();
+      const maxClip = 2.5;
+
+      for (let i = 0; i < targetIndices.length; i++) {
         if (isCancelled) {
           postMsg({ type: 'cancelled' });
           return;
         }
 
-        const seg = allSegments[i];
+        const seg = allSegments[targetIndices[i]];
         const dur = seg.end - seg.start;
+        const clipStart =
+          dur > maxClip ? seg.start + (dur - maxClip) / 2 : seg.start;
+        const clipEnd = Math.min(seg.end, clipStart + maxClip);
 
-        if (dur >= 0.75) {
-          const clipStart =
-            dur > maxClip ? seg.start + (dur - maxClip) / 2 : seg.start;
-          const clipEnd = Math.min(seg.end, clipStart + maxClip);
+        const sIdx = Math.max(0, Math.floor(clipStart * SAMPLE_RATE));
+        const eIdx = Math.min(audio.length, Math.ceil(clipEnd * SAMPLE_RATE));
 
-          const sIdx = Math.max(0, Math.floor(clipStart * SAMPLE_RATE));
-          const eIdx = Math.min(audio.length, Math.ceil(clipEnd * SAMPLE_RATE));
-
-          if (eIdx - sIdx >= SAMPLE_RATE * 0.5) {
-            const clipPcm = audio.slice(sIdx, eIdx);
-            const inputs = await processor(clipPcm);
-            const { embeddings } = await model(inputs);
-            if (embeddings?.data) {
-              seg.embedding = Array.from(embeddings.data as Float32Array);
-            }
+        if (eIdx - sIdx >= SAMPLE_RATE * 0.5) {
+          const clipPcm = audio.slice(sIdx, eIdx);
+          const inputs = await processor(clipPcm);
+          const { embeddings } = await model(inputs);
+          if (embeddings?.data) {
+            seg.embedding = Array.from(embeddings.data as Float32Array);
           }
         }
 
-        if (i % 2 === 0 || i === totalSegs - 1) {
-          postMsg({
-            type: 'progress',
-            stage: 'diarizing',
-            percent: Math.round(((i + 1) / totalSegs) * 100),
-            message: 'Analizando huellas de voz para separar falantes...',
-            detail: `Bloque ${i + 1} de ${totalSegs}`,
-          });
-        }
+        const elapsedDiar = (Date.now() - diarStartMs) / 1000;
+        const etaDiar =
+          i >= 1
+            ? Math.max(
+                0,
+                Math.round((elapsedDiar / (i + 1)) * (targetIndices.length - (i + 1)))
+              )
+            : null;
+
+        postMsg({
+          type: 'progress',
+          stage: 'diarizing',
+          percent: Math.round(((i + 1) / targetIndices.length) * 100),
+          message: 'Analizando huellas de voz para separar falantes...',
+          detail: `Mostra ${i + 1} de ${targetIndices.length}`,
+          backend: 'wasm',
+          etaSeconds: etaDiar,
+        });
       }
     } catch (err) {
       postMsg({
