@@ -1,5 +1,5 @@
 import { Check, Play, Smartphone, Users } from 'lucide-react';
-import { LANGUAGE_OPTIONS, MODEL_OPTIONS } from '../constants';
+import { LANGUAGE_OPTIONS, MODEL_OPTIONS, NOS_GALICIAN_MODEL_ID } from '../constants';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
 import type { ComputeBackend, ModelId } from '../types';
 import type { SpeakerCountTarget } from '../utils/diarization';
@@ -93,6 +93,13 @@ export function ConfigPanel({
                 </option>
               ))}
             </select>
+            {!isMobile && language === 'galician' && (
+              <div style={{ marginTop: 4 }}>
+                <span className="sticker sticker-cobalt">
+                  🌊 MOTOR ACTIVO: PROXECTO NÓS (GALEGO NATIVO)
+                </span>
+              </div>
+            )}
           </div>
 
           <div style={{ marginBottom: 20 }}>
@@ -248,7 +255,9 @@ export function ConfigPanel({
         <div className="field-group" style={{ marginBottom: 14 }}>
           <span className="field-label">{t.modelSectionLabel}</span>
           <div className="model-grid">
-            {MODEL_OPTIONS.map((m) => {
+            {MODEL_OPTIONS.filter(
+              (m) => m.id !== NOS_GALICIAN_MODEL_ID || language === 'galician'
+            ).map((m) => {
               const active = m.id === modelId;
               const copy = t.models[m.id];
               return (

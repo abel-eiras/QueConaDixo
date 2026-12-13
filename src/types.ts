@@ -1,4 +1,5 @@
 export type ModelId =
+  | 'onnx-community/whisper-large-v3-turbo-gl-v1.0-ONNX'
   | 'onnx-community/whisper-tiny'
   | 'onnx-community/whisper-base'
   | 'onnx-community/whisper-small'

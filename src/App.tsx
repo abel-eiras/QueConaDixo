@@ -6,7 +6,7 @@ import { ProgressDeck } from './components/ProgressDeck';
 import { SpeakerPanel } from './components/SpeakerPanel';
 import { TranscriptView } from './components/TranscriptView';
 import { UploadZone } from './components/UploadZone';
-import { APP_NAME } from './constants';
+import { APP_NAME, NOS_GALICIAN_MODEL_ID } from './constants';
 import { UI_STRINGS, type UiLang, type UiMode } from './i18n';
 import type {
   AppStage,
@@ -68,11 +68,12 @@ export function App() {
     readStoredLang() === 'es' ? 'spanish' : 'galician'
   );
   const [languageTouched, setLanguageTouched] = useState<boolean>(false);
-  const [modelId, setModelId] = useState<ModelId>(() =>
-    detectIsMobile()
-      ? 'onnx-community/whisper-tiny'
-      : 'onnx-community/whisper-small'
-  );
+  const [modelId, setModelId] = useState<ModelId>(() => {
+    if (detectIsMobile()) return 'onnx-community/whisper-tiny';
+    return readStoredLang() === 'es'
+      ? 'onnx-community/whisper-small'
+      : NOS_GALICIAN_MODEL_ID;
+  });
   const [preferredBackend, setPreferredBackend] =
     useState<ComputeBackend>('auto');
   const [enableDiarization, setEnableDiarization] = useState<boolean>(true);
@@ -313,16 +314,19 @@ export function App() {
 
   const handleStartTranscription = () => {
     // In LERDO mode:
-    // - Desktop WITH real WebGPU -> PRECISO (whisper-small)
-    // - Desktop CPU-only         -> EQUILIBRADO (whisper-base, ~3.3x faster on CPU!)
+    // - Desktop + Galego         -> PROXECTO NÓS (native Galician Whisper Large-v3-Turbo!)
+    // - Desktop + Other (WebGPU) -> PRECISO (whisper-small)
+    // - Desktop + Other (CPU)    -> EQUILIBRADO (whisper-base)
     // - Mobile                   -> RÁPIDO (whisper-tiny) + CPU/WASM
     const chosenModel: ModelId =
       uiMode === 'lerdo'
         ? isMobile
           ? 'onnx-community/whisper-tiny'
-          : hasWebGPU
-            ? 'onnx-community/whisper-small'
-            : 'onnx-community/whisper-base'
+          : language === 'galician'
+            ? NOS_GALICIAN_MODEL_ID
+            : hasWebGPU
+              ? 'onnx-community/whisper-small'
+              : 'onnx-community/whisper-base'
         : modelId;
     const chosenBackend: ComputeBackend =
       uiMode === 'lerdo' ? (isMobile ? 'wasm' : 'auto') : preferredBackend;
@@ -380,9 +384,10 @@ export function App() {
     const id = window.setInterval(() => {
       const silentSec = (Date.now() - lastProgressAtRef.current) / 1000;
       const isTurbo =
-        currentJobRef.current?.modelId === 'onnx-community/whisper-large-v3-turbo';
+        currentJobRef.current?.modelId === 'onnx-community/whisper-large-v3-turbo' ||
+        currentJobRef.current?.modelId === NOS_GALICIAN_MODEL_ID;
       const webgpuLimit =
-        stage === 'loading-model' ? (isTurbo ? 40 : 25) : 45;
+        stage === 'loading-model' ? (isTurbo ? 45 : 25) : 45;
       if (activeBackendRef.current === 'webgpu' && silentSec >= webgpuLimit) {
         activeBackendRef.current = 'wasm';
         handleFallbackWebgpuToCpu();
@@ -505,7 +510,15 @@ export function App() {
         onChangeLang={(nextLang) => {
           setUiLang(nextLang);
           if (!languageTouched) {
-            setLanguage(nextLang === 'es' ? 'spanish' : 'galician');
+            const nextAudioLang = nextLang === 'es' ? 'spanish' : 'galician';
+            setLanguage(nextAudioLang);
+            if (!isMobile) {
+              setModelId(
+                nextAudioLang === 'galician'
+                  ? NOS_GALICIAN_MODEL_ID
+                  : 'onnx-community/whisper-small'
+              );
+            }
           }
         }}
         onChangeMode={setUiMode}
@@ -555,6 +568,11 @@ export function App() {
         onLanguageChange={(next) => {
           setLanguage(next);
           setLanguageTouched(true);
+          if (next === 'galician' && !isMobile) {
+            setModelId(NOS_GALICIAN_MODEL_ID);
+          } else if (next !== 'galician' && modelId === NOS_GALICIAN_MODEL_ID) {
+            setModelId('onnx-community/whisper-small');
+          }
         }}
         onModelChange={setModelId}
         onBackendChange={setPreferredBackend}

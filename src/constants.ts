@@ -2,8 +2,19 @@ import type { LanguageOption, ModelOption } from './types';
 
 export const APP_NAME = 'QueConaDixo';
 export const SAMPLE_RATE = 16000;
+export const NOS_GALICIAN_MODEL_ID =
+  'onnx-community/whisper-large-v3-turbo-gl-v1.0-ONNX' as const;
 
 export const MODEL_OPTIONS: ModelOption[] = [
+  {
+    id: NOS_GALICIAN_MODEL_ID,
+    name: 'PROXECTO NÓS',
+    badge: 'GALEGO NATIVO ★',
+    sizeLabel: '~600 MB',
+    description: 'Adestrado en galego oral real (Proxecto Nós / ALIA). O mellor para galego.',
+    recommended: true,
+    webgpuPreferred: true,
+  },
   {
     id: 'onnx-community/whisper-tiny',
     name: 'RÁPIDO',

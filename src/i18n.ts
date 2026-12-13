@@ -154,12 +154,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DÁLLE AO BOTÓN E A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIÓNS',
     lerdoIntro:
-      'En ordenador usamos automaticamente o motor PRECISO para sacarlle todo o zume. Escolle o idioma do audio e dálle caña:',
+      'En ordenador usamos automaticamente o modelo nativo de Proxecto Nós para galego (e PRECISO/EQUILIBRADO para outros idiomas). Escolle o idioma e dálle caña:',
     lerdoIntroMobile:
       'Escolle o idioma no que falan no audio, decide se queres separar voces e dálle caña:',
     mobileNoticeTitle: 'OLLO: ESTÁS NO MÓBIL',
     mobileNoticeBody:
-      'Aquí tiramos do motor RÁPIDO para non fritir o teléfono nin quedar sen memoria. As transcricións melloran moitísimo se o abres nun ordenador (especialmente en galego e audios longos).',
+      'Aquí tiramos do motor RÁPIDO para non fritir o teléfono nin quedar sen memoria. As transcricións melloran moitísimo nun ordenador (onde en galego usa o modelo oficial de Proxecto Nós).',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por se falaban varios e queres escoitar un anaco de cada un para poñerlle nome.',
@@ -182,6 +182,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
       'No móbil tira de RÁPIDO ou EQUILIBRADO. En PC sen WebGPU, EQUILIBRADO ou PRECISO dan o mellor balance.',
     modelSectionLabel: 'Calidade do motor Whisper (local)',
     models: {
+      'onnx-community/whisper-large-v3-turbo-gl-v1.0-ONNX': {
+        name: 'PROXECTO NÓS',
+        badge: 'GALEGO NATIVO ★',
+        description:
+          'Modelo oficial en galego do Proxecto Nós (ALIA). Sen portuñol nin chapuzas. Só para galego.',
+      },
       'onnx-community/whisper-tiny': {
         name: 'RÁPIDO',
         badge: 'TINY',
@@ -258,7 +264,7 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     searchEmpty: (q) => `Non aparece nada con «${q}». Igual dixérono doutra maneira.`,
     playSegmentTitle: 'Escoitar este anaco',
 
-    footerLeft: 'Whisper + WavLM + FFmpeg correndo no teu navegador',
+    footerLeft: 'Proxecto Nós + Whisper + WavLM + FFmpeg correndo no teu navegador',
     footerRight: 'CERO SUBIDAS · CERO CONTAS · CERO SERVIDORES',
     errorDecodeFallback: 'Non puidemos ler ese arquivo de audio ou vídeo.',
     errorWorkerFallback: 'Algo petou no motor local de IA.',
@@ -299,12 +305,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DALE AL BOTÓN Y A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIONES',
     lerdoIntro:
-      'En ordenador usamos automáticamente el motor PRECISO para sacarle todo el jugo. Elige el idioma del audio y dale caña:',
+      'En ordenador usamos automáticamente el modelo nativo de Proxecto Nós para gallego (y PRECISO/EQUILIBRADO para otros idiomas). Elige el idioma y dale caña:',
     lerdoIntroMobile:
       'Elige el idioma en el que hablan en el audio, decide si quieres separar voces y dale caña:',
     mobileNoticeTitle: 'OJO: ESTÁS EN EL MÓVIL',
     mobileNoticeBody:
-      'Aquí tiramos del motor RÁPIDO para no freír el teléfono ni quedarte sin memoria. Las transcripciones mejoran muchísimo si lo abres en un ordenador (especialmente en gallego y audios largos).',
+      'Aquí tiramos del motor RÁPIDO para no freír el teléfono ni quedarte sin memoria. Las transcripciones mejoran muchísimo en un ordenador (donde en gallego usa el modelo oficial de Proxecto Nós).',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por si hablaban varios y quieres escuchar un trocito de cada uno para ponerle nombre.',
@@ -327,6 +333,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
       'En móvil tira de RÁPIDO o EQUILIBRADO. En PC sin WebGPU, EQUILIBRADO o PRECISO dan el mejor balance.',
     modelSectionLabel: 'Calidad del motor Whisper (local)',
     models: {
+      'onnx-community/whisper-large-v3-turbo-gl-v1.0-ONNX': {
+        name: 'PROXECTO NÓS',
+        badge: 'GALLEGO NATIVO ★',
+        description:
+          'Modelo oficial en gallego de Proxecto Nós (ALIA). Sin portuñol ni chapuzas. Solo para gallego.',
+      },
       'onnx-community/whisper-tiny': {
         name: 'RÁPIDO',
         badge: 'TINY',
@@ -403,7 +415,7 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     searchEmpty: (q) => `No aparece nada con «${q}». Igual lo dijeron de otra manera.`,
     playSegmentTitle: 'Escuchar este fragmento',
 
-    footerLeft: 'Whisper + WavLM + FFmpeg corriendo en tu navegador',
+    footerLeft: 'Proxecto Nós + Whisper + WavLM + FFmpeg corriendo en tu navegador',
     footerRight: 'CERO SUBIDAS · CERO CUENTAS · CERO SERVIDORES',
     errorDecodeFallback: 'No pudimos leer ese archivo de audio o vídeo.',
     errorWorkerFallback: 'Algo petó en el motor local de IA.',

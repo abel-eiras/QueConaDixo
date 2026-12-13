@@ -4,7 +4,7 @@ import {
   env,
   pipeline,
 } from '@huggingface/transformers';
-import { SAMPLE_RATE } from '../constants';
+import { NOS_GALICIAN_MODEL_ID, SAMPLE_RATE } from '../constants';
 import type {
   ComputeBackend,
   ModelId,
@@ -257,17 +257,30 @@ async function loadWhisperPipeline(
     targetBackend
   );
 
+  const isNosGalician = modelId === NOS_GALICIAN_MODEL_ID;
+  const isTurbo =
+    modelId === 'onnx-community/whisper-large-v3-turbo' || isNosGalician;
+
   if (shouldTryWebGPU) {
     try {
-      const useFp16Encoder =
-        hasF16 && modelId === 'onnx-community/whisper-large-v3-turbo';
+      // Exact ONNX quantization files verified on Hugging Face:
+      // - Proxecto Nós ONNX has q4f16 (600 MB) and q4 (800 MB), NO encoder_model_fp16.onnx!
+      // - whisper-large-v3-turbo uses fp16 encoder + q4 decoder when shader-f16 is supported.
+      // - tiny/base/small use fp32 encoder + q4 decoder (avoids fp16 NaNs on diverse GPUs).
+      const webgpuDtype = isNosGalician
+        ? {
+            encoder_model: hasF16 ? ('q4f16' as const) : ('q4' as const),
+            decoder_model_merged: hasF16 ? ('q4f16' as const) : ('q4' as const),
+          }
+        : {
+            encoder_model:
+              hasF16 && isTurbo ? ('fp16' as const) : ('fp32' as const),
+            decoder_model_merged: 'q4' as const,
+          };
 
       const pipe = await pipeline('automatic-speech-recognition', modelId, {
         device: 'webgpu',
-        dtype: {
-          encoder_model: useFp16Encoder ? 'fp16' : 'fp32',
-          decoder_model_merged: 'q4',
-        },
+        dtype: webgpuDtype,
         progress_callback,
       });
       cachedAsrPipe = pipe;
@@ -284,15 +297,20 @@ async function loadWhisperPipeline(
     }
   }
 
+  // On CPU/WASM: use q4 for giant Turbo/Nós models (~800 MB instead of 1.6 GB q8!),
+  // and q8 for tiny/base/small (fast SIMD int8).
+  const wasmDtype = isTurbo
+    ? { encoder_model: 'q4' as const, decoder_model_merged: 'q4' as const }
+    : { encoder_model: 'q8' as const, decoder_model_merged: 'q8' as const };
+
   const pipe = await pipeline('automatic-speech-recognition', modelId, {
     device: 'wasm',
-    dtype: {
-      encoder_model: 'q8',
-      decoder_model_merged: 'q8',
-    },
+    dtype: wasmDtype,
     progress_callback: makeProgressCallback(
       'loading-model',
-      'Baixando modelo Whisper para CPU/WASM (só a 1ª vez)...',
+      isNosGalician
+        ? 'Baixando modelo galego de Proxecto Nós (só a 1ª vez)...'
+        : 'Baixando modelo Whisper para CPU/WASM (só a 1ª vez)...',
       'wasm'
     ),
   });
