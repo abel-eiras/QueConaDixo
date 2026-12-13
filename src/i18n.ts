@@ -39,8 +39,6 @@ export interface UiStrings {
   lerdoIntroMobile: string;
   lerdoVoicesTitle: string;
   lerdoVoicesSub: string;
-  lerdoSummaryTitle: string;
-  lerdoSummarySub: string;
   lerdoCta: string;
   lerdoCtaBusy: string;
   lerdoSwitchToPro: string;
@@ -63,8 +61,6 @@ export interface UiStrings {
   >;
   proVoicesTitle: string;
   proVoicesSub: string;
-  proSummaryTitle: string;
-  proSummarySub: string;
   proCta: string;
   proCtaBusy: string;
   speakerTargetAuto: string;
@@ -109,24 +105,6 @@ export interface UiStrings {
   searchEmpty: (query: string) => string;
   playSegmentTitle: string;
 
-  // Step 05 - Summary
-  summaryTitle: string;
-  summaryRefreshBtn: string;
-  summaryEmptyPrompt: string;
-  summaryGenInstant: string;
-  copySummary: string;
-  copiedSummary: string;
-  downloadSummary: string;
-  copyPlainForAi: string;
-  copiedPlainForAi: string;
-  summaryBadgeZeroMb: string;
-
-  // Summary output headings (plain text)
-  sumHeadingGeneral: string;
-  sumTopicsPrefix: string;
-  sumSpeakersPrefix: string;
-  sumHeadingKeyPoints: string;
-
   // Footer & errors
   footerLeft: string;
   footerRight: string;
@@ -170,15 +148,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DÁLLE AO BOTÓN E A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIÓNS',
     lerdoIntro:
-      'Xa escollemos por ti o idioma automático e o motor equilibrado para que non teñas que pensar. Marca se queres extras e dálle caña:',
+      'Xa escollemos por ti o idioma automático e o motor equilibrado para que non teñas que pensar. Decide se queres separar voces e dálle caña:',
     lerdoIntroMobile:
-      'Detectamos móbil: activamos o modo lixeiro en CPU (máis estable e sen colgar o teléfono). Marca se queres extras e dálle caña:',
+      'Detectamos móbil: activamos o modo lixeiro en CPU (máis estable e sen colgar o teléfono). Decide se queres separar voces e dálle caña:',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por se falaban varios e queres escoitar un anaco de cada un para poñerlle nome.',
-    lerdoSummaryTitle: 'FAIME TAMÉN UN RESUMO',
-    lerdoSummarySub:
-      'Texto plano sen horas nin rollos, listo para copiar ou baixar en .txt.',
     lerdoCta: 'TRANSCRIBIR XA!',
     lerdoCtaBusy: 'TRABALLANDO EN LOCAL... PACIENCIA',
     lerdoSwitchToPro:
@@ -226,9 +201,6 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     proVoicesTitle: 'IDENTIFICAR VARIAS VOCES',
     proVoicesSub:
       'Detecta quen fala en cada momento e déixache escoitar un anaco de cada voz para poñerlle nome.',
-    proSummaryTitle: 'INCLUÍR RESUMO RÁPIDO (0 MB)',
-    proSummarySub:
-      'Xera un resumo extractivo en texto plano sen marcas de tempo (funciona ao instante incluso no móbil).',
     proCta: 'TRANSCRIBIR AGORA EN LOCAL',
     proCtaBusy: 'PROCESANDO EN LOCAL...',
     speakerTargetAuto: 'AUTO',
@@ -249,7 +221,7 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     reclusterLabel: 'REAGRUPAR VOCES:',
     reclusterTitle: 'Reagrupa ao instante sen volver transcribir',
     speakersIntro:
-      'Escoita un anaco ou le o que soltou cada persoa e ponlle nome. Ao escribir aquí, actualízase todo ao instante (SRT, TXT e resumo).',
+      'Escoita un anaco ou le o que soltou cada persoa e ponlle nome. Ao escribir aquí, actualízase todo ao instante (SRT, TXT e portapapeis).',
     speakerDefaultLabel: (n) => `Voz ${n}`,
     speakerNameLabel: (defaultLabel) => `Nome para ${defaultLabel}`,
     speakerNamePlaceholder: 'Ex: Avoa, Xoán, O Pesado do Webinar...',
@@ -271,23 +243,6 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     viewRawSrt: 'VISTA SRT EXACTA',
     searchEmpty: (q) => `Non aparece nada con «${q}». Igual dixérono doutra maneira.`,
     playSegmentTitle: 'Escoitar este anaco',
-
-    summaryTitle: 'RESUMO AO GRAO (TEXTO PLANO SEN HORAS)',
-    summaryRefreshBtn: 'REXERAR',
-    summaryEmptyPrompt:
-      'Prefires non ler o testamento enteiro? Sácate un resumo instantáneo (0 MB) ou copia o texto limpo para pegalo na túa IA favorita:',
-    summaryGenInstant: 'XERAR RESUMO RÁPIDO',
-    copySummary: 'COPIAR RESUMO',
-    copiedSummary: 'RESUMO COPIADO!',
-    downloadSummary: 'DESCARGAR RESUMO .TXT',
-    copyPlainForAi: 'COPIAR TEXTO LIMPO (PARA A TÚA IA)',
-    copiedPlainForAi: 'TEXTO COPIADO!',
-    summaryBadgeZeroMb: '0 MB · INSTANTÁNEO',
-
-    sumHeadingGeneral: 'RESUMO XERAL',
-    sumTopicsPrefix: 'Temas principais',
-    sumSpeakersPrefix: 'Voces detectadas',
-    sumHeadingKeyPoints: 'IDEAS CLAVE',
 
     footerLeft: 'Whisper + WavLM + FFmpeg correndo no teu navegador',
     footerRight: 'CERO SUBIDAS · CERO CONTAS · CERO SERVIDORES',
@@ -330,15 +285,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DALE AL BOTÓN Y A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIONES',
     lerdoIntro:
-      'Ya hemos elegido por ti el idioma automático y el motor equilibrado para que no tengas que pensar. Marca si quieres extras y dale caña:',
+      'Ya hemos elegido por ti el idioma automático y el motor equilibrado para que no tengas que pensar. Decide si quieres separar voces y dale caña:',
     lerdoIntroMobile:
-      'Detectamos móvil: activamos el modo ligero en CPU (más estable y sin colgar el teléfono). Marca si quieres extras y dale caña:',
+      'Detectamos móvil: activamos el modo ligero en CPU (más estable y sin colgar el teléfono). Decide si quieres separar voces y dale caña:',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por si hablaban varios y quieres escuchar un trocito de cada uno para ponerle nombre.',
-    lerdoSummaryTitle: 'HAZME TAMBIÉN UN RESUMEN',
-    lerdoSummarySub:
-      'Texto plano sin horas ni rodeos, listo para copiar o descargar en .txt.',
     lerdoCta: '¡TRANSCRIBIR YA!',
     lerdoCtaBusy: 'TRABAJANDO EN LOCAL... PACIENCIA',
     lerdoSwitchToPro:
@@ -386,9 +338,6 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     proVoicesTitle: 'IDENTIFICAR VARIAS VOCES',
     proVoicesSub:
       'Detecta quién habla en cada momento y te deja escuchar un trocito de cada voz para ponerle nombre.',
-    proSummaryTitle: 'INCLUIR RESUMEN RÁPIDO (0 MB)',
-    proSummarySub:
-      'Genera un resumen extractivo en texto plano sin marcas de tiempo (al instante incluso en el móvil).',
     proCta: 'TRANSCRIBIR AHORA EN LOCAL',
     proCtaBusy: 'PROCESANDO EN LOCAL...',
     speakerTargetAuto: 'AUTO',
@@ -409,7 +358,7 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     reclusterLabel: 'REAGRUPAR VOCES:',
     reclusterTitle: 'Reagrupa al instante sin volver a transcribir',
     speakersIntro:
-      'Escucha un trocito o lee lo que soltó cada persona y ponle nombre. Al escribir aquí, se actualiza todo al instante (SRT, TXT y resumen).',
+      'Escucha un trocito o lee lo que soltó cada persona y ponle nombre. Al escribir aquí, se actualiza todo al instante (SRT, TXT y portapapeles).',
     speakerDefaultLabel: (n) => `Voz ${n}`,
     speakerNameLabel: (defaultLabel) => `Nombre para ${defaultLabel}`,
     speakerNamePlaceholder: 'Ej: Abuela, Carlos, El Pesado del Webinar...',
@@ -431,23 +380,6 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     viewRawSrt: 'VISTA SRT EXACTA',
     searchEmpty: (q) => `No aparece nada con «${q}». Igual lo dijeron de otra manera.`,
     playSegmentTitle: 'Escuchar este fragmento',
-
-    summaryTitle: 'RESUMEN AL GRANO (TEXTO PLANO SIN HORAS)',
-    summaryRefreshBtn: 'REGENERAR',
-    summaryEmptyPrompt:
-      '¿Prefieres no leerte el testamento entero? Sácate un resumen instantáneo (0 MB) o copia el texto limpio para llevarlo a tu IA favorita:',
-    summaryGenInstant: 'GENERAR RESUMEN RÁPIDO',
-    copySummary: 'COPIAR RESUMEN',
-    copiedSummary: '¡RESUMEN COPIADO!',
-    downloadSummary: 'DESCARGAR RESUMEN .TXT',
-    copyPlainForAi: 'COPIAR TEXTO LIMPIO (PARA TU IA)',
-    copiedPlainForAi: '¡TEXTO COPIADO!',
-    summaryBadgeZeroMb: '0 MB · INSTANTÁNEO',
-
-    sumHeadingGeneral: 'RESUMEN GENERAL',
-    sumTopicsPrefix: 'Temas principales',
-    sumSpeakersPrefix: 'Participantes detectados',
-    sumHeadingKeyPoints: 'IDEAS CLAVE',
 
     footerLeft: 'Whisper + WavLM + FFmpeg corriendo en tu navegador',
     footerRight: 'CERO SUBIDAS · CERO CUENTAS · CERO SERVIDORES',

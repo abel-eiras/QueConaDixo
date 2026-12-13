@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { ConfigPanel } from './components/ConfigPanel';
 import { Header } from './components/Header';
 import { ProgressDeck } from './components/ProgressDeck';
 import { SpeakerPanel } from './components/SpeakerPanel';
-import { SummaryPanel } from './components/SummaryPanel';
 import { TranscriptView } from './components/TranscriptView';
 import { UploadZone } from './components/UploadZone';
 import { APP_NAME } from './constants';
@@ -25,8 +24,6 @@ import {
   clusterSpeakers,
   type SpeakerCountTarget,
 } from './utils/diarization';
-import { generateExtractiveSummary } from './utils/extractiveSummary';
-import { buildPlainTranscript } from './utils/srt';
 import { encodeAudioSliceToWav } from './utils/wavEncoder';
 
 function readStoredLang(): UiLang {
@@ -82,7 +79,6 @@ export function App() {
     useState<ComputeBackend>('auto');
   const [enableDiarization, setEnableDiarization] = useState<boolean>(true);
   const [speakerTarget, setSpeakerTarget] = useState<SpeakerCountTarget>('auto');
-  const [enableSummary, setEnableSummary] = useState<boolean>(false);
 
   // Progress state
   const [progressPercent, setProgressPercent] = useState(0);
@@ -93,8 +89,6 @@ export function App() {
   // Results state
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [speakers, setSpeakers] = useState<SpeakerProfile[]>([]);
-  const [summaryText, setSummaryText] = useState<string>('');
-  const [summaryEditedManually, setSummaryEditedManually] = useState(false);
 
   // Inline audio sample playback state
   const audioElRef = useRef<HTMLAudioElement | null>(null);
@@ -104,16 +98,12 @@ export function App() {
   // Worker ref + live refs so worker callbacks see fresh state
   const workerRef = useRef<Worker | null>(null);
   const speakerTargetRef = useRef<SpeakerCountTarget>(speakerTarget);
-  const enableSummaryRef = useRef<boolean>(enableSummary);
   const uiLangRef = useRef<UiLang>(uiLang);
   const uiModeRef = useRef<UiMode>(uiMode);
 
   useEffect(() => {
     speakerTargetRef.current = speakerTarget;
   }, [speakerTarget]);
-  useEffect(() => {
-    enableSummaryRef.current = enableSummary;
-  }, [enableSummary]);
   useEffect(() => {
     uiLangRef.current = uiLang;
     document.documentElement.lang = uiLang;
@@ -183,17 +173,6 @@ export function App() {
         setSegments(clustered.segments);
         setSpeakers(clustered.speakers);
         setLiveSegments([]);
-
-        if (enableSummaryRef.current) {
-          const extSummary = generateExtractiveSummary(
-            clustered.segments,
-            clustered.speakers,
-            uiLangRef.current
-          );
-          setSummaryText(extSummary);
-          setSummaryEditedManually(false);
-        }
-
         setStage('done');
         setProgressPercent(100);
         return;
@@ -220,7 +199,6 @@ export function App() {
     worker.postMessage({ type: 'check-capabilities' });
   }, []);
 
-  // Initialize dedicated AI Web Worker
   useEffect(() => {
     spawnWorker();
     return () => {
@@ -232,19 +210,11 @@ export function App() {
     };
   }, [spawnWorker, stopPlayback]);
 
-  const handleChangeLang = (nextLang: UiLang) => {
-    setUiLang(nextLang);
-    if (segments.length > 0 && summaryText && !summaryEditedManually) {
-      setSummaryText(generateExtractiveSummary(segments, speakers, nextLang));
-    }
-  };
-
   const handleFileSelected = async (file: File) => {
     stopPlayback();
     setErrorMsg(null);
     setSegments([]);
     setSpeakers([]);
-    setSummaryText('');
     setLiveSegments([]);
     setStage('decoding');
     setDecodingMessage(t.decodingDefault);
@@ -270,7 +240,6 @@ export function App() {
     setAudioMeta(null);
     setSegments([]);
     setSpeakers([]);
-    setSummaryText('');
     setLiveSegments([]);
     setErrorMsg(null);
     setStage('idle');
@@ -282,15 +251,12 @@ export function App() {
     setErrorMsg(null);
     setSegments([]);
     setSpeakers([]);
-    setSummaryText('');
     setLiveSegments([]);
     setStage('loading-model');
     setProgressPercent(2);
     setProgressMessage(t.initWhisperMsg);
     setProgressDetail(t.initWhisperDetail);
 
-    // In LERDO mode: whisper-tiny + WASM on mobile (fast & never hangs Android WebGPU),
-    // whisper-base + auto on desktop.
     const chosenModel: ModelId =
       uiMode === 'lerdo'
         ? isMobile
@@ -312,7 +278,6 @@ export function App() {
   };
 
   const handleCancel = () => {
-    // Hard-terminate & respawn the worker so cancelling works instantly even mid-inference
     spawnWorker();
     setStage('idle');
     setProgressMessage(t.cancelledMsg);
@@ -327,20 +292,11 @@ export function App() {
     pcmRef.current = demo.pcm;
     setAudioMeta(demo.meta);
     setEnableDiarization(true);
-    setEnableSummary(true);
     setSpeakerTarget('auto');
 
     const clustered = clusterSpeakers(demo.segments, 'auto');
     setSegments(clustered.segments);
     setSpeakers(clustered.speakers);
-
-    const ext = generateExtractiveSummary(
-      clustered.segments,
-      clustered.speakers,
-      uiLang
-    );
-    setSummaryText(ext);
-    setSummaryEditedManually(false);
     setStage('done');
   };
 
@@ -368,15 +324,9 @@ export function App() {
   };
 
   const handleRenameSpeaker = (speakerId: string, customName: string) => {
-    setSpeakers((prev) => {
-      const updated = prev.map((sp) =>
-        sp.id === speakerId ? { ...sp, customName } : sp
-      );
-      if (summaryText && !summaryEditedManually) {
-        setSummaryText(generateExtractiveSummary(segments, updated, uiLang));
-      }
-      return updated;
-    });
+    setSpeakers((prev) =>
+      prev.map((sp) => (sp.id === speakerId ? { ...sp, customName } : sp))
+    );
   };
 
   const handleRecluster = (target: SpeakerCountTarget) => {
@@ -391,12 +341,6 @@ export function App() {
     const clustered = clusterSpeakers(segments, target, existingNames);
     setSegments(clustered.segments);
     setSpeakers(clustered.speakers);
-
-    if (summaryText && !summaryEditedManually) {
-      setSummaryText(
-        generateExtractiveSummary(clustered.segments, clustered.speakers, uiLang)
-      );
-    }
   };
 
   const handleUpdateSegmentText = (segmentId: string, text: string) => {
@@ -420,19 +364,6 @@ export function App() {
     });
   };
 
-  const handleGenerateSummary = () => {
-    if (segments.length === 0) return;
-    setEnableSummary(true);
-    const ext = generateExtractiveSummary(segments, speakers, uiLang);
-    setSummaryText(ext);
-    setSummaryEditedManually(false);
-  };
-
-  const plainTranscript = useMemo(
-    () => buildPlainTranscript(segments, speakers),
-    [segments, speakers]
-  );
-
   const isBusy =
     stage === 'decoding' ||
     stage === 'loading-model' ||
@@ -450,7 +381,7 @@ export function App() {
         uiMode={uiMode}
         isBusy={isBusy}
         hasWebGPU={hasWebGPU}
-        onChangeLang={handleChangeLang}
+        onChangeLang={setUiLang}
         onChangeMode={setUiMode}
         onLoadDemo={handleLoadDemo}
       />
@@ -491,7 +422,6 @@ export function App() {
         preferredBackend={preferredBackend}
         enableDiarization={enableDiarization}
         speakerTarget={speakerTarget}
-        enableSummary={enableSummary}
         canStart={Boolean(audioMeta && pcmRef.current)}
         isBusy={isBusy}
         hasWebGPU={hasWebGPU}
@@ -501,7 +431,6 @@ export function App() {
         onBackendChange={setPreferredBackend}
         onToggleDiarization={setEnableDiarization}
         onSpeakerTargetChange={setSpeakerTarget}
-        onToggleSummary={setEnableSummary}
         onSwitchToPro={() => setUiMode('pro')}
         onStart={handleStartTranscription}
       />
@@ -542,19 +471,6 @@ export function App() {
             onPlaySegment={handlePlayClip}
             onUpdateSegmentText={handleUpdateSegmentText}
             onUpdateSegmentSpeaker={handleUpdateSegmentSpeaker}
-          />
-
-          <SummaryPanel
-            uiLang={uiLang}
-            uiMode={uiMode}
-            summary={summaryText}
-            plainTranscript={plainTranscript}
-            fileName={audioMeta?.fileName ?? 'transcripcion'}
-            onChangeSummaryText={(txt) => {
-              setSummaryText(txt);
-              setSummaryEditedManually(true);
-            }}
-            onGenerateSummary={handleGenerateSummary}
           />
         </>
       )}

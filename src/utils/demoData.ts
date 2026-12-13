@@ -65,7 +65,7 @@ export function createInteractiveDemo(uiLang: UiLang = 'gl'): {
       start: 28.1,
       end: 33.4,
       voice: 2,
-      text: 'E co botón de resumo en texto plano levas as ideas clave ao grao sen marcas de tempo nin palla.',
+      text: 'E despois copias todo ao portapapeis nun clic para pegalo na túa IA favorita ou gardalo onde queiras.',
     },
   ];
 
@@ -109,7 +109,7 @@ export function createInteractiveDemo(uiLang: UiLang = 'gl'): {
       start: 28.1,
       end: 33.4,
       voice: 2,
-      text: 'Y con el botón de resumen en texto plano te llevas las ideas clave al grano sin marcas de tiempo ni paja.',
+      text: 'Y después copias todo al portapapeles en un clic para pegarlo en tu IA favorita o guardarlo donde quieras.',
     },
   ];
 

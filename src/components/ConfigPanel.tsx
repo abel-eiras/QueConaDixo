@@ -1,4 +1,4 @@
-import { Check, Play, Sparkles, Users } from 'lucide-react';
+import { Check, Play, Users } from 'lucide-react';
 import { LANGUAGE_OPTIONS, MODEL_OPTIONS } from '../constants';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
 import type { ComputeBackend, ModelId } from '../types';
@@ -12,7 +12,6 @@ interface ConfigPanelProps {
   preferredBackend: ComputeBackend;
   enableDiarization: boolean;
   speakerTarget: SpeakerCountTarget;
-  enableSummary: boolean;
   canStart: boolean;
   isBusy: boolean;
   hasWebGPU: boolean | null;
@@ -22,7 +21,6 @@ interface ConfigPanelProps {
   onBackendChange: (backend: ComputeBackend) => void;
   onToggleDiarization: (val: boolean) => void;
   onSpeakerTargetChange: (val: SpeakerCountTarget) => void;
-  onToggleSummary: (val: boolean) => void;
   onSwitchToPro: () => void;
   onStart: () => void;
 }
@@ -35,7 +33,6 @@ export function ConfigPanel({
   preferredBackend,
   enableDiarization,
   speakerTarget,
-  enableSummary,
   canStart,
   isBusy,
   hasWebGPU,
@@ -45,7 +42,6 @@ export function ConfigPanel({
   onBackendChange,
   onToggleDiarization,
   onSpeakerTargetChange,
-  onToggleSummary,
   onSwitchToPro,
   onStart,
 }: ConfigPanelProps) {
@@ -70,7 +66,7 @@ export function ConfigPanel({
             {isMobile ? t.lerdoIntroMobile : t.lerdoIntro}
           </p>
 
-          <div className="toggles-grid">
+          <div style={{ marginBottom: 20 }}>
             <div
               className={`brut-check-card ${enableDiarization ? 'checked-voices' : ''}`}
             >
@@ -99,38 +95,6 @@ export function ConfigPanel({
                     {t.lerdoVoicesTitle}
                   </div>
                   <div className="check-sub">{t.lerdoVoicesSub}</div>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`brut-check-card ${enableSummary ? 'checked-summary' : ''}`}
-            >
-              <div
-                role="checkbox"
-                tabIndex={0}
-                aria-checked={enableSummary}
-                className="check-row"
-                onClick={() => !isBusy && onToggleSummary(!enableSummary)}
-                onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
-                    e.preventDefault();
-                    onToggleSummary(!enableSummary);
-                  }
-                }}
-              >
-                <div className={`check-box ${enableSummary ? 'on' : ''}`}>
-                  {enableSummary && <Check size={18} strokeWidth={3.5} />}
-                </div>
-                <div>
-                  <div className="check-title">
-                    <Sparkles
-                      size={15}
-                      style={{ verticalAlign: '-2px', marginRight: 5 }}
-                    />
-                    {t.lerdoSummaryTitle}
-                  </div>
-                  <div className="check-sub">{t.lerdoSummarySub}</div>
                 </div>
               </div>
             </div>
@@ -277,7 +241,7 @@ export function ConfigPanel({
           </div>
         </div>
 
-        <div className="toggles-grid">
+        <div style={{ marginBottom: 20 }}>
           <div
             className={`brut-check-card ${enableDiarization ? 'checked-voices' : ''}`}
           >
@@ -324,38 +288,6 @@ export function ConfigPanel({
                 ))}
               </div>
             )}
-          </div>
-
-          <div
-            className={`brut-check-card ${enableSummary ? 'checked-summary' : ''}`}
-          >
-            <div
-              role="checkbox"
-              tabIndex={0}
-              aria-checked={enableSummary}
-              className="check-row"
-              onClick={() => !isBusy && onToggleSummary(!enableSummary)}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
-                  e.preventDefault();
-                  onToggleSummary(!enableSummary);
-                }
-              }}
-            >
-              <div className={`check-box ${enableSummary ? 'on' : ''}`}>
-                {enableSummary && <Check size={18} strokeWidth={3.5} />}
-              </div>
-              <div>
-                <div className="check-title">
-                  <Sparkles
-                    size={15}
-                    style={{ verticalAlign: '-2px', marginRight: 5 }}
-                  />
-                  {t.proSummaryTitle}
-                </div>
-                <div className="check-sub">{t.proSummarySub}</div>
-              </div>
-            </div>
           </div>
         </div>
 

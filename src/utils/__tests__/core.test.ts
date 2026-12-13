@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInteractiveDemo } from '../demoData';
 import { clusterSpeakers } from '../diarization';
-import { generateExtractiveSummary } from '../extractiveSummary';
 import { buildSrtContent, formatSrtTimestamp } from '../srt';
 import { encodeAudioSliceToWav } from '../wavEncoder';
 
@@ -13,7 +12,7 @@ describe('SRT formatting & unified export', () => {
   });
 
   it('produces unified SRT output with custom speaker names', () => {
-    const demo = createInteractiveDemo();
+    const demo = createInteractiveDemo('gl');
     const { segments, speakers } = clusterSpeakers(demo.segments, 3, {
       speaker_0: 'Ana',
       speaker_1: 'Carlos',
@@ -29,7 +28,7 @@ describe('SRT formatting & unified export', () => {
 
 describe('Speaker clustering & voice sample selection', () => {
   it('accurately separates 3 distinct voices in auto mode and picks audio samples', () => {
-    const demo = createInteractiveDemo();
+    const demo = createInteractiveDemo('gl');
     const { segments, speakers } = clusterSpeakers(demo.segments, 'auto');
 
     expect(speakers.length).toBe(3);
@@ -41,7 +40,7 @@ describe('Speaker clustering & voice sample selection', () => {
   });
 
   it('respects explicit speaker count re-clustering', () => {
-    const demo = createInteractiveDemo();
+    const demo = createInteractiveDemo('es');
     const { speakers } = clusterSpeakers(demo.segments, 2);
     expect(speakers.length).toBe(2);
   });
@@ -49,7 +48,7 @@ describe('Speaker clustering & voice sample selection', () => {
 
 describe('WAV audio clip encoder', () => {
   it('encodes a valid RIFF WAVE PCM blob for speaker sample playback', async () => {
-    const pcm = new Float32Array(16000 * 3); // 3 seconds at 16kHz
+    const pcm = new Float32Array(16000 * 3);
     pcm.fill(0.25);
 
     const blob = encodeAudioSliceToWav(pcm, 0.5, 2.0);
@@ -72,32 +71,5 @@ describe('WAV audio clip encoder', () => {
     expect(riff).toBe('RIFF');
     expect(wave).toBe('WAVE');
     expect(buf.byteLength).toBeGreaterThan(44);
-  });
-});
-
-describe('Extractive plain-text summary', () => {
-  it('produces a plain-text summary without SRT timestamps in Galego and Español', () => {
-    const demoGl = createInteractiveDemo('gl');
-    const clusteredGl = clusterSpeakers(demoGl.segments, 'auto');
-    const summaryGl = generateExtractiveSummary(
-      clusteredGl.segments,
-      clusteredGl.speakers,
-      'gl'
-    );
-    expect(summaryGl.length).toBeGreaterThan(40);
-    expect(summaryGl).not.toContain('-->');
-    expect(summaryGl).toContain('RESUMO XERAL');
-    expect(summaryGl).toContain('IDEAS CLAVE');
-
-    const demoEs = createInteractiveDemo('es');
-    const clusteredEs = clusterSpeakers(demoEs.segments, 'auto');
-    const summaryEs = generateExtractiveSummary(
-      clusteredEs.segments,
-      clusteredEs.speakers,
-      'es'
-    );
-    expect(summaryEs).not.toContain('-->');
-    expect(summaryEs).toContain('RESUMEN GENERAL');
-    expect(summaryEs).toContain('IDEAS CLAVE');
   });
 });
