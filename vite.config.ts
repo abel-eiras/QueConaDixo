@@ -1,4 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+} from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -49,6 +56,15 @@ function ortWasmPlugin(): Plugin {
         const src = resolve(ortSrcDir, file);
         if (existsSync(src)) {
           copyFileSync(src, resolve(outDir, file));
+        }
+      }
+      // Remove duplicate bundled ort-wasm binary in dist/assets so GitHub Pages deploys fast
+      const assetsDir = resolve(process.cwd(), 'dist/assets');
+      if (existsSync(assetsDir)) {
+        for (const entry of readdirSync(assetsDir)) {
+          if (entry.startsWith('ort-wasm-') && entry.endsWith('.wasm')) {
+            unlinkSync(resolve(assetsDir, entry));
+          }
         }
       }
     },

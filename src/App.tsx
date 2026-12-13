@@ -364,7 +364,10 @@ export function App() {
 
     const id = window.setInterval(() => {
       const silentSec = (Date.now() - lastProgressAtRef.current) / 1000;
-      const webgpuLimit = stage === 'loading-model' ? 25 : 45;
+      const isTurbo =
+        currentJobRef.current?.modelId === 'onnx-community/whisper-large-v3-turbo';
+      const webgpuLimit =
+        stage === 'loading-model' ? (isTurbo ? 40 : 25) : 45;
       if (activeBackendRef.current === 'webgpu' && silentSec >= webgpuLimit) {
         activeBackendRef.current = 'wasm';
         handleFallbackFastCpu();
