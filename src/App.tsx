@@ -19,6 +19,7 @@ import type {
 } from './types';
 import { decodeAudioFile } from './utils/audioDecoder';
 import { createInteractiveDemo } from './utils/demoData';
+import { detectIsMobile } from './utils/device';
 import {
   buildSpeakerProfiles,
   clusterSpeakers,
@@ -53,11 +54,7 @@ export function App() {
   const t = UI_STRINGS[uiLang];
 
   const [hasWebGPU, setHasWebGPU] = useState<boolean | null>(null);
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
-      navigator.userAgent
-    )
-  );
+  const [isMobile, setIsMobile] = useState<boolean>(() => detectIsMobile());
   const [stage, setStage] = useState<AppStage>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -72,11 +69,9 @@ export function App() {
   );
   const [languageTouched, setLanguageTouched] = useState<boolean>(false);
   const [modelId, setModelId] = useState<ModelId>(() =>
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
-      navigator.userAgent
-    )
+    detectIsMobile()
       ? 'onnx-community/whisper-tiny'
-      : 'onnx-community/whisper-base'
+      : 'onnx-community/whisper-small'
   );
   const [preferredBackend, setPreferredBackend] =
     useState<ComputeBackend>('auto');
@@ -154,7 +149,7 @@ export function App() {
 
       if (msg.type === 'capabilities') {
         setHasWebGPU(msg.hasWebGPU);
-        setIsMobile(msg.isMobile);
+        setIsMobile(detectIsMobile() || msg.isMobile);
         return;
       }
 
@@ -260,11 +255,14 @@ export function App() {
     setProgressMessage(t.initWhisperMsg);
     setProgressDetail(t.initWhisperDetail);
 
+    // In LERDO mode:
+    // - Desktop -> PRECISO (whisper-small) for far better Galician/Spanish accuracy
+    // - Mobile  -> RÁPIDO (whisper-tiny) + CPU/WASM so phones stay fast & never OOM
     const chosenModel: ModelId =
       uiMode === 'lerdo'
         ? isMobile
           ? 'onnx-community/whisper-tiny'
-          : 'onnx-community/whisper-base'
+          : 'onnx-community/whisper-small'
         : modelId;
     const chosenBackend: ComputeBackend =
       uiMode === 'lerdo' ? (isMobile ? 'wasm' : 'auto') : preferredBackend;

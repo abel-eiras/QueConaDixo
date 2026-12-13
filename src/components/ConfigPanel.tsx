@@ -1,4 +1,4 @@
-import { Check, Play, Users } from 'lucide-react';
+import { Check, Play, Smartphone, Users } from 'lucide-react';
 import { LANGUAGE_OPTIONS, MODEL_OPTIONS } from '../constants';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
 import type { ComputeBackend, ModelId } from '../types';
@@ -62,6 +62,16 @@ export function ConfigPanel({
         </div>
 
         <div className="brut-card-body">
+          {isMobile && (
+            <div className="mobile-notice" role="note">
+              <Smartphone size={22} strokeWidth={2.5} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <div className="mobile-notice-title">{t.mobileNoticeTitle}</div>
+                <div className="mobile-notice-body">{t.mobileNoticeBody}</div>
+              </div>
+            </div>
+          )}
+
           <p style={{ margin: '0 0 16px', fontWeight: 500, fontSize: '0.96rem' }}>
             {isMobile ? t.lerdoIntroMobile : t.lerdoIntro}
           </p>
@@ -161,6 +171,16 @@ export function ConfigPanel({
       </div>
 
       <div className="brut-card-body">
+        {isMobile && (
+          <div className="mobile-notice" role="note">
+            <Smartphone size={22} strokeWidth={2.5} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <div className="mobile-notice-title">{t.mobileNoticeTitle}</div>
+              <div className="mobile-notice-body">{t.mobileNoticeBody}</div>
+            </div>
+          </div>
+        )}
+
         <div className="config-grid">
           <div className="field-group">
             <label htmlFor="language-select" className="field-label">

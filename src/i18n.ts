@@ -37,6 +37,8 @@ export interface UiStrings {
   lerdoBadge: string;
   lerdoIntro: string;
   lerdoIntroMobile: string;
+  mobileNoticeTitle: string;
+  mobileNoticeBody: string;
   lerdoVoicesTitle: string;
   lerdoVoicesSub: string;
   lerdoCta: string;
@@ -148,9 +150,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DÁLLE AO BOTÓN E A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIÓNS',
     lerdoIntro:
-      'Escolle o idioma no que falan no audio, decide se queres separar voces e dálle caña:',
+      'En ordenador usamos automaticamente o motor PRECISO para sacarlle todo o zume. Escolle o idioma do audio e dálle caña:',
     lerdoIntroMobile:
-      'Detectamos móbil (modo lixeiro en CPU para que non se colgue). Escolle o idioma do audio e dálle caña:',
+      'Escolle o idioma no que falan no audio, decide se queres separar voces e dálle caña:',
+    mobileNoticeTitle: 'OLLO: ESTÁS NO MÓBIL',
+    mobileNoticeBody:
+      'Aquí tiramos do motor RÁPIDO para non fritir o teléfono nin quedar sen memoria. As transcricións melloran moitísimo se o abres nun ordenador (especialmente en galego e audios longos).',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por se falaban varios e queres escoitar un anaco de cada un para poñerlle nome.',
@@ -285,9 +290,12 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoHeader: 'DALE AL BOTÓN Y A CORRER',
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIONES',
     lerdoIntro:
-      'Elige el idioma en el que hablan en el audio, decide si quieres separar voces y dale caña:',
+      'En ordenador usamos automáticamente el motor PRECISO para sacarle todo el jugo. Elige el idioma del audio y dale caña:',
     lerdoIntroMobile:
-      'Detectamos móvil (modo ligero en CPU para que no se cuelgue). Elige el idioma del audio y dale caña:',
+      'Elige el idioma en el que hablan en el audio, decide si quieres separar voces y dale caña:',
+    mobileNoticeTitle: 'OJO: ESTÁS EN EL MÓVIL',
+    mobileNoticeBody:
+      'Aquí tiramos del motor RÁPIDO para no freír el teléfono ni quedarte sin memoria. Las transcripciones mejoran muchísimo si lo abres en un ordenador (especialmente en gallego y audios largos).',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por si hablaban varios y quieres escuchar un trocito de cada uno para ponerle nombre.',

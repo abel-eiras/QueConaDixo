@@ -1146,6 +1146,32 @@ textarea {
 }
 
 /* ============ ERROR / NOTICE BANNER ============ */
+.mobile-notice {
+  background: var(--orange);
+  color: var(--ink);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.mobile-notice-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.mobile-notice-body {
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .error-banner {
   background: var(--coral);
   color: #ffffff;
