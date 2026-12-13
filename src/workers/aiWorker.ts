@@ -152,7 +152,8 @@ async function detectCapabilities(): Promise<{
 
 function makeProgressCallback(
   stage: 'loading-model' | 'diarizing',
-  baseLabel: string
+  baseLabel: string,
+  backendHint?: 'webgpu' | 'wasm'
 ) {
   const fileProgressMap = new Map<string, number>();
 
@@ -174,6 +175,7 @@ function makeProgressCallback(
         percent: Math.round(Math.min(99, Math.max(1, avg))),
         message: baseLabel,
         detail: `${fileName.split('/').pop()} (${Math.round(info.progress)}%)`,
+        backend: backendHint,
         downloadFile: {
           file: fileName,
           progress: info.progress,
@@ -193,8 +195,11 @@ function makeProgressCallback(
         type: 'progress',
         stage,
         percent: Math.round(Math.min(99, Math.max(1, avg))),
-        message: baseLabel,
+        message: fileName.endsWith('.onnx')
+          ? 'Inicializando modelo na memoria...'
+          : baseLabel,
         detail: `${fileName.split('/').pop()} listo`,
+        backend: backendHint,
       });
     } else if (info.status === 'initiate') {
       const fileName = String(info.file ?? 'modelo');
@@ -205,6 +210,7 @@ function makeProgressCallback(
         percent: 2,
         message: baseLabel,
         detail: `Preparando ${fileName.split('/').pop()}...`,
+        backend: backendHint,
       });
     }
   };
@@ -246,7 +252,8 @@ async function loadWhisperPipeline(
 
   const progress_callback = makeProgressCallback(
     'loading-model',
-    'Baixando modelo Whisper (só a 1ª vez, logo queda en caché)...'
+    'Baixando modelo Whisper (só a 1ª vez, logo queda en caché)...',
+    targetBackend
   );
 
   if (shouldTryWebGPU) {
@@ -282,7 +289,11 @@ async function loadWhisperPipeline(
       encoder_model: 'q8',
       decoder_model_merged: 'q8',
     },
-    progress_callback,
+    progress_callback: makeProgressCallback(
+      'loading-model',
+      'Baixando modelo Whisper para CPU/WASM (só a 1ª vez)...',
+      'wasm'
+    ),
   });
   cachedAsrPipe = pipe;
   cachedAsrModelId = modelId;

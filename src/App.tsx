@@ -364,12 +364,13 @@ export function App() {
 
     const id = window.setInterval(() => {
       const silentSec = (Date.now() - lastProgressAtRef.current) / 1000;
-      if (activeBackendRef.current === 'webgpu' && silentSec >= 45) {
+      const webgpuLimit = stage === 'loading-model' ? 25 : 45;
+      if (activeBackendRef.current === 'webgpu' && silentSec >= webgpuLimit) {
         activeBackendRef.current = 'wasm';
         handleFallbackFastCpu();
         return;
       }
-      if (silentSec >= 60) {
+      if (silentSec >= 55) {
         setStalledWarning(true);
       }
     }, 3000);
