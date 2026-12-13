@@ -25,11 +25,18 @@ const computedWasmThreads = self.crossOriginIsolated
   : 1;
 
 const wasmBackend = env.backends?.onnx?.wasm as
-  | { numThreads?: number; proxy?: boolean }
+  | { numThreads?: number; proxy?: boolean; wasmPaths?: string }
   | undefined;
 if (wasmBackend) {
   wasmBackend.proxy = false;
   wasmBackend.numThreads = computedWasmThreads;
+}
+
+function configureWasmPaths(baseUrl?: string): void {
+  if (!wasmBackend) return;
+  if (baseUrl) {
+    wasmBackend.wasmPaths = `${baseUrl.replace(/\/+$/, '')}/ort/`;
+  }
 }
 
 let isCancelled = false;
@@ -173,6 +180,21 @@ function makeProgressCallback(
           loaded: info.loaded,
           total: info.total,
         },
+      });
+    } else if (info.status === 'done') {
+      const fileName = String(info.file ?? 'modelo');
+      fileProgressMap.set(fileName, 100);
+      const values = Array.from(fileProgressMap.values());
+      const avg =
+        values.length > 0
+          ? values.reduce((a, b) => a + b, 0) / values.length
+          : 100;
+      postMsg({
+        type: 'progress',
+        stage,
+        percent: Math.round(Math.min(99, Math.max(1, avg))),
+        message: baseLabel,
+        detail: `${fileName.split('/').pop()} listo`,
       });
     } else if (info.status === 'initiate') {
       const fileName = String(info.file ?? 'modelo');
@@ -595,6 +617,10 @@ self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage
   const data = event.data;
 
   try {
+    if ('baseUrl' in data && data.baseUrl) {
+      configureWasmPaths(data.baseUrl);
+    }
+
     if (data.type === 'check-capabilities') {
       const caps = await detectCapabilities();
       postMsg({ type: 'capabilities', ...caps });

@@ -121,9 +121,10 @@ export interface TranscribeJobPayload {
   type: 'transcribe';
   audio: Float32Array;
   modelId: ModelId;
-  language: string; // 'auto' or whisper language name
+  language: string; // whisper language name ('galician', 'spanish', etc.)
   enableDiarization: boolean;
   preferredBackend: ComputeBackend;
+  baseUrl?: string;
 }
 
 export interface CancelJobPayload {
@@ -132,6 +133,7 @@ export interface CancelJobPayload {
 
 export interface CheckCapabilitiesPayload {
   type: 'check-capabilities';
+  baseUrl?: string;
 }
 
 export type WorkerInboundMessage =

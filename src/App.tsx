@@ -218,7 +218,10 @@ export function App() {
       setStage('error');
     };
 
-    worker.postMessage({ type: 'check-capabilities' });
+    worker.postMessage({
+      type: 'check-capabilities',
+      baseUrl: new URL('./', window.location.href).href,
+    });
   }, []);
 
   useEffect(() => {
@@ -302,6 +305,7 @@ export function App() {
         language: chosenLanguage,
         enableDiarization: diarization,
         preferredBackend: chosenBackend,
+        baseUrl: new URL('./', window.location.href).href,
       });
     },
     [stopPlayback]
@@ -349,7 +353,11 @@ export function App() {
   // Stall watchdog: automatically rescues hung WebGPU drivers after 45s of silence,
   // and surfaces a manual rescue button if any CPU block stalls > 60s.
   useEffect(() => {
-    if (stage !== 'transcribing' && stage !== 'diarizing') {
+    if (
+      stage !== 'loading-model' &&
+      stage !== 'transcribing' &&
+      stage !== 'diarizing'
+    ) {
       setStalledWarning(false);
       return;
     }
