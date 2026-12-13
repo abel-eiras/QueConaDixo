@@ -330,15 +330,30 @@ export function App() {
     startJobOnWorker(chosenModel, language, enableDiarization, chosenBackend);
   };
 
+  const handleFallbackWebgpuToCpu = useCallback(() => {
+    const job = currentJobRef.current;
+    if (!pcmRef.current || !job) return;
+    // Terminate hung WebGPU worker and retry on CPU/WASM KEEPING the user's chosen model!
+    spawnWorker();
+    setTimeout(() => {
+      startJobOnWorker(
+        job.modelId,
+        job.language,
+        job.enableDiarization,
+        'wasm',
+        UI_STRINGS[uiLangRef.current].webgpuTimeoutFallback
+      );
+    }, 60);
+  }, [spawnWorker, startJobOnWorker]);
+
   const handleFallbackFastCpu = useCallback(() => {
     const job = currentJobRef.current;
     if (!pcmRef.current || !job) return;
-    // Terminate hung worker, respawn fresh, and restart in fast CPU/WASM mode
+    // Manual rescue button: switch to lightweight model in CPU/WASM
     spawnWorker();
     const fastModel: ModelId = isMobile
       ? 'onnx-community/whisper-tiny'
       : 'onnx-community/whisper-base';
-    // Allow worker ref to attach then start immediately
     setTimeout(() => {
       startJobOnWorker(
         fastModel,
@@ -350,8 +365,8 @@ export function App() {
     }, 60);
   }, [isMobile, spawnWorker, startJobOnWorker]);
 
-  // Stall watchdog: automatically rescues hung WebGPU drivers after 45s of silence,
-  // and surfaces a manual rescue button if any CPU block stalls > 60s.
+  // Stall watchdog: automatically rescues hung WebGPU drivers keeping the same model,
+  // and surfaces a manual fast-mode rescue button if any CPU block stalls > 55s.
   useEffect(() => {
     if (
       stage !== 'loading-model' &&
@@ -370,7 +385,7 @@ export function App() {
         stage === 'loading-model' ? (isTurbo ? 40 : 25) : 45;
       if (activeBackendRef.current === 'webgpu' && silentSec >= webgpuLimit) {
         activeBackendRef.current = 'wasm';
-        handleFallbackFastCpu();
+        handleFallbackWebgpuToCpu();
         return;
       }
       if (silentSec >= 55) {
@@ -379,7 +394,7 @@ export function App() {
     }, 3000);
 
     return () => window.clearInterval(id);
-  }, [stage, handleFallbackFastCpu]);
+  }, [stage, handleFallbackWebgpuToCpu]);
 
   const handleCancel = () => {
     spawnWorker();
