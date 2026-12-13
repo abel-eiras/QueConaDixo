@@ -30,6 +30,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   background-color: var(--bg-paper);
   background-image:
     radial-gradient(rgba(17, 17, 17, 0.14) 1.25px, transparent 1.25px);
@@ -105,10 +106,12 @@ textarea {
   padding: 22px 24px;
   margin-bottom: 24px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 18px;
   align-items: center;
   position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hero-brand {
@@ -116,6 +119,8 @@ textarea {
   align-items: center;
   gap: 18px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cassette-emblem {
@@ -169,21 +174,30 @@ textarea {
   margin: 0 6px;
 }
 
+.hero-title-group {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 220px;
+}
+
 .hero-title-group h1 {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(2.1rem, 5vw, 3.35rem);
-  line-height: 0.96;
+  font-size: clamp(1.25rem, 6.2vw, 3.1rem);
+  line-height: 1.02;
   letter-spacing: -0.03em;
   text-transform: uppercase;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .hero-subtitle {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-weight: 700;
   font-size: 1rem;
   max-width: 560px;
+  overflow-wrap: break-word;
 }
 
 .hero-actions {
@@ -475,9 +489,10 @@ textarea {
 .dropzone h2 {
   margin: 0 0 8px;
   font-family: var(--font-display);
-  font-size: 1.45rem;
+  font-size: clamp(1.08rem, 4.4vw, 1.45rem);
   font-weight: 800;
   text-transform: uppercase;
+  overflow-wrap: break-word;
 }
 
 .dropzone p {
@@ -1164,7 +1179,7 @@ textarea {
 /* ============ RESPONSIVE MOBILE ============ */
 @media (max-width: 860px) {
   .hero-header {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .hero-actions {
@@ -1192,6 +1207,26 @@ textarea {
 
   .hero-header {
     padding: 16px;
+    gap: 14px;
+  }
+
+  .hero-brand {
+    gap: 12px;
+  }
+
+  .cassette-emblem {
+    width: 64px;
+    height: 48px;
+    padding: 6px 7px;
+  }
+
+  .reel {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hero-subtitle {
+    font-size: 0.92rem;
   }
 
   .brut-card-body {
@@ -1240,7 +1275,8 @@ textarea {
   }
 
   .seg-btn {
-    padding: 6px 10px;
-    font-size: 0.76rem;
+    padding: 6px 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
   }
 }
