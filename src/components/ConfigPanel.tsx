@@ -1,0 +1,365 @@
+import { Check, Play, Sparkles, Users } from 'lucide-react';
+import { LANGUAGE_OPTIONS, MODEL_OPTIONS } from '../constants';
+import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
+import type { ModelId, SummaryMode } from '../types';
+import type { SpeakerCountTarget } from '../utils/diarization';
+
+interface ConfigPanelProps {
+  uiLang: UiLang;
+  uiMode: UiMode;
+  language: string;
+  modelId: ModelId;
+  enableDiarization: boolean;
+  speakerTarget: SpeakerCountTarget;
+  enableSummary: boolean;
+  summaryMode: SummaryMode;
+  canStart: boolean;
+  isBusy: boolean;
+  hasWebGPU: boolean | null;
+  onLanguageChange: (lang: string) => void;
+  onModelChange: (model: ModelId) => void;
+  onToggleDiarization: (val: boolean) => void;
+  onSpeakerTargetChange: (val: SpeakerCountTarget) => void;
+  onToggleSummary: (val: boolean) => void;
+  onSummaryModeChange: (mode: SummaryMode) => void;
+  onSwitchToPro: () => void;
+  onStart: () => void;
+}
+
+export function ConfigPanel({
+  uiLang,
+  uiMode,
+  language,
+  modelId,
+  enableDiarization,
+  speakerTarget,
+  enableSummary,
+  summaryMode,
+  canStart,
+  isBusy,
+  hasWebGPU,
+  onLanguageChange,
+  onModelChange,
+  onToggleDiarization,
+  onSpeakerTargetChange,
+  onToggleSummary,
+  onSummaryModeChange,
+  onSwitchToPro,
+  onStart,
+}: ConfigPanelProps) {
+  const t = UI_STRINGS[uiLang];
+
+  // ========================================================
+  // LERDO MODE (Light / Zero-friction)
+  // ========================================================
+  if (uiMode === 'lerdo') {
+    return (
+      <section className="brut-card">
+        <div className="brut-card-header header-mint">
+          <div className="brut-card-header-title">
+            <span className="step-pill">02</span>
+            <span>{t.lerdoHeader}</span>
+          </div>
+          <span className="sticker sticker-yellow">{t.lerdoBadge}</span>
+        </div>
+
+        <div className="brut-card-body">
+          <p style={{ margin: '0 0 16px', fontWeight: 500, fontSize: '0.96rem' }}>
+            {t.lerdoIntro}
+          </p>
+
+          <div className="toggles-grid">
+            <div
+              className={`brut-check-card ${enableDiarization ? 'checked-voices' : ''}`}
+            >
+              <div
+                role="checkbox"
+                tabIndex={0}
+                aria-checked={enableDiarization}
+                className="check-row"
+                onClick={() => !isBusy && onToggleDiarization(!enableDiarization)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
+                    e.preventDefault();
+                    onToggleDiarization(!enableDiarization);
+                  }
+                }}
+              >
+                <div className={`check-box ${enableDiarization ? 'on' : ''}`}>
+                  {enableDiarization && <Check size={18} strokeWidth={3.5} />}
+                </div>
+                <div>
+                  <div className="check-title">
+                    <Users
+                      size={15}
+                      style={{ verticalAlign: '-2px', marginRight: 5 }}
+                    />
+                    {t.lerdoVoicesTitle}
+                  </div>
+                  <div className="check-sub">{t.lerdoVoicesSub}</div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`brut-check-card ${enableSummary ? 'checked-summary' : ''}`}
+            >
+              <div
+                role="checkbox"
+                tabIndex={0}
+                aria-checked={enableSummary}
+                className="check-row"
+                onClick={() => !isBusy && onToggleSummary(!enableSummary)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
+                    e.preventDefault();
+                    onToggleSummary(!enableSummary);
+                  }
+                }}
+              >
+                <div className={`check-box ${enableSummary ? 'on' : ''}`}>
+                  {enableSummary && <Check size={18} strokeWidth={3.5} />}
+                </div>
+                <div>
+                  <div className="check-title">
+                    <Sparkles
+                      size={15}
+                      style={{ verticalAlign: '-2px', marginRight: 5 }}
+                    />
+                    {t.lerdoSummaryTitle}
+                  </div>
+                  <div className="check-sub">{t.lerdoSummarySub}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-mega btn-coral"
+            disabled={!canStart || isBusy}
+            onClick={onStart}
+          >
+            <Play size={22} fill="currentColor" />
+            {isBusy ? t.lerdoCtaBusy : t.lerdoCta}
+          </button>
+
+          <p className="lerdo-hint-link">
+            <button type="button" onClick={onSwitchToPro}>
+              {t.lerdoSwitchToPro}
+            </button>
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  // ========================================================
+  // PRO MODE (Full control cockpit)
+  // ========================================================
+  const speakerTargets: Array<{ value: SpeakerCountTarget; label: string }> = [
+    { value: 'auto', label: t.speakerTargetAuto },
+    { value: 2, label: t.speakerTargetN(2) },
+    { value: 3, label: t.speakerTargetN(3) },
+    { value: 4, label: t.speakerTargetN(4) },
+    { value: 5, label: t.speakerTargetN(5) },
+  ];
+
+  return (
+    <section className="brut-card">
+      <div className="brut-card-header header-mint">
+        <div className="brut-card-header-title">
+          <span className="step-pill">02</span>
+          <span>{t.proHeader}</span>
+        </div>
+        <span className="sticker">{t.proBadge}</span>
+      </div>
+
+      <div className="brut-card-body">
+        <div className="config-grid">
+          <div className="field-group">
+            <label htmlFor="language-select" className="field-label">
+              {t.audioLangLabel}
+            </label>
+            <select
+              id="language-select"
+              className="brut-select"
+              value={language}
+              disabled={isBusy}
+              onChange={(e) => onLanguageChange(e.target.value)}
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.flag} {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field-group">
+            <span className="field-label">{t.tipLabel}</span>
+            <div
+              style={{
+                padding: '10px 13px',
+                border: '2px solid #111',
+                background: '#fff7e4',
+                fontSize: '0.86rem',
+                fontWeight: 500,
+              }}
+            >
+              {hasWebGPU ? t.tipWebGpu : t.tipCpu}
+            </div>
+          </div>
+        </div>
+
+        <div className="field-group" style={{ marginBottom: 14 }}>
+          <span className="field-label">{t.modelSectionLabel}</span>
+          <div className="model-grid">
+            {MODEL_OPTIONS.map((m) => {
+              const active = m.id === modelId;
+              const copy = t.models[m.id];
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={isBusy}
+                  className={`model-tile ${active ? 'active' : ''}`}
+                  onClick={() => onModelChange(m.id)}
+                >
+                  <div className="model-tile-top">
+                    <span className="model-name">{copy.name}</span>
+                    <span className="model-size">{m.sizeLabel}</span>
+                  </div>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      color: active ? '#111' : '#2d5bff',
+                    }}
+                  >
+                    {copy.badge}
+                  </span>
+                  <p className="model-desc">{copy.description}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="toggles-grid">
+          <div
+            className={`brut-check-card ${enableDiarization ? 'checked-voices' : ''}`}
+          >
+            <div
+              role="checkbox"
+              tabIndex={0}
+              aria-checked={enableDiarization}
+              className="check-row"
+              onClick={() => !isBusy && onToggleDiarization(!enableDiarization)}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
+                  e.preventDefault();
+                  onToggleDiarization(!enableDiarization);
+                }
+              }}
+            >
+              <div className={`check-box ${enableDiarization ? 'on' : ''}`}>
+                {enableDiarization && <Check size={18} strokeWidth={3.5} />}
+              </div>
+              <div>
+                <div className="check-title">
+                  <Users
+                    size={15}
+                    style={{ verticalAlign: '-2px', marginRight: 5 }}
+                  />
+                  {t.proVoicesTitle}
+                </div>
+                <div className="check-sub">{t.proVoicesSub}</div>
+              </div>
+            </div>
+
+            {enableDiarization && (
+              <div className="pill-bar">
+                {speakerTargets.map((item) => (
+                  <button
+                    key={String(item.value)}
+                    type="button"
+                    disabled={isBusy}
+                    className={`pill-opt ${speakerTarget === item.value ? 'active' : ''}`}
+                    onClick={() => onSpeakerTargetChange(item.value)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div
+            className={`brut-check-card ${enableSummary ? 'checked-summary' : ''}`}
+          >
+            <div
+              role="checkbox"
+              tabIndex={0}
+              aria-checked={enableSummary}
+              className="check-row"
+              onClick={() => !isBusy && onToggleSummary(!enableSummary)}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
+                  e.preventDefault();
+                  onToggleSummary(!enableSummary);
+                }
+              }}
+            >
+              <div className={`check-box ${enableSummary ? 'on' : ''}`}>
+                {enableSummary && <Check size={18} strokeWidth={3.5} />}
+              </div>
+              <div>
+                <div className="check-title">
+                  <Sparkles
+                    size={15}
+                    style={{ verticalAlign: '-2px', marginRight: 5 }}
+                  />
+                  {t.proSummaryTitle}
+                </div>
+                <div className="check-sub">{t.proSummarySub}</div>
+              </div>
+            </div>
+
+            {enableSummary && (
+              <div className="pill-bar">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  className={`pill-opt ${summaryMode === 'extractive' ? 'active' : ''}`}
+                  onClick={() => onSummaryModeChange('extractive')}
+                >
+                  {t.summaryOptInstant}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  className={`pill-opt ${summaryMode === 'llm' ? 'active' : ''}`}
+                  onClick={() => onSummaryModeChange('llm')}
+                >
+                  {t.summaryOptLlm}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-mega btn-coral"
+          disabled={!canStart || isBusy}
+          onClick={onStart}
+        >
+          <Play size={22} fill="currentColor" />
+          {isBusy ? t.proCtaBusy : t.proCta}
+        </button>
+      </div>
+    </section>
+  );
+}
