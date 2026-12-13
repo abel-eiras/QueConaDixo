@@ -1,7 +1,7 @@
 import { Check, Play, Sparkles, Users } from 'lucide-react';
 import { LANGUAGE_OPTIONS, MODEL_OPTIONS } from '../constants';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
-import type { ModelId } from '../types';
+import type { ComputeBackend, ModelId } from '../types';
 import type { SpeakerCountTarget } from '../utils/diarization';
 
 interface ConfigPanelProps {
@@ -9,14 +9,17 @@ interface ConfigPanelProps {
   uiMode: UiMode;
   language: string;
   modelId: ModelId;
+  preferredBackend: ComputeBackend;
   enableDiarization: boolean;
   speakerTarget: SpeakerCountTarget;
   enableSummary: boolean;
   canStart: boolean;
   isBusy: boolean;
   hasWebGPU: boolean | null;
+  isMobile: boolean;
   onLanguageChange: (lang: string) => void;
   onModelChange: (model: ModelId) => void;
+  onBackendChange: (backend: ComputeBackend) => void;
   onToggleDiarization: (val: boolean) => void;
   onSpeakerTargetChange: (val: SpeakerCountTarget) => void;
   onToggleSummary: (val: boolean) => void;
@@ -29,14 +32,17 @@ export function ConfigPanel({
   uiMode,
   language,
   modelId,
+  preferredBackend,
   enableDiarization,
   speakerTarget,
   enableSummary,
   canStart,
   isBusy,
   hasWebGPU,
+  isMobile,
   onLanguageChange,
   onModelChange,
+  onBackendChange,
   onToggleDiarization,
   onSpeakerTargetChange,
   onToggleSummary,
@@ -61,7 +67,7 @@ export function ConfigPanel({
 
         <div className="brut-card-body">
           <p style={{ margin: '0 0 16px', fontWeight: 500, fontSize: '0.96rem' }}>
-            {t.lerdoIntro}
+            {isMobile ? t.lerdoIntroMobile : t.lerdoIntro}
           </p>
 
           <div className="toggles-grid">
@@ -193,17 +199,45 @@ export function ConfigPanel({
           </div>
 
           <div className="field-group">
-            <span className="field-label">{t.tipLabel}</span>
+            <span className="field-label">{t.backendLabel}</span>
+            <div className="pill-bar" style={{ paddingTop: 0 }}>
+              <button
+                type="button"
+                disabled={isBusy}
+                className={`pill-opt ${preferredBackend === 'auto' ? 'active' : ''}`}
+                onClick={() => onBackendChange('auto')}
+              >
+                {t.backendAuto}
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                className={`pill-opt ${preferredBackend === 'wasm' ? 'active' : ''}`}
+                onClick={() => onBackendChange('wasm')}
+              >
+                {t.backendWasm}
+              </button>
+              {hasWebGPU && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  className={`pill-opt ${preferredBackend === 'webgpu' ? 'active' : ''}`}
+                  onClick={() => onBackendChange('webgpu')}
+                >
+                  {t.backendWebGpu}
+                </button>
+              )}
+            </div>
             <div
               style={{
-                padding: '10px 13px',
+                padding: '8px 11px',
                 border: '2px solid #111',
                 background: '#fff7e4',
-                fontSize: '0.86rem',
+                fontSize: '0.82rem',
                 fontWeight: 500,
               }}
             >
-              {hasWebGPU ? t.tipWebGpu : t.tipCpu}
+              {hasWebGPU && !isMobile ? t.tipWebGpu : t.tipCpu}
             </div>
           </div>
         </div>

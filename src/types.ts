@@ -4,6 +4,8 @@ export type ModelId =
   | 'onnx-community/whisper-small'
   | 'onnx-community/whisper-large-v3-turbo';
 
+export type ComputeBackend = 'auto' | 'webgpu' | 'wasm';
+
 export type AppStage =
   | 'idle'
   | 'decoding'
@@ -102,6 +104,7 @@ export interface WorkerReadyEvent {
   type: 'capabilities';
   hasWebGPU: boolean;
   hasF16: boolean;
+  isMobile: boolean;
 }
 
 export type WorkerOutboundMessage =
@@ -117,6 +120,7 @@ export interface TranscribeJobPayload {
   modelId: ModelId;
   language: string; // 'auto' or whisper language name
   enableDiarization: boolean;
+  preferredBackend: ComputeBackend;
 }
 
 export interface CancelJobPayload {

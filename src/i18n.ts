@@ -36,6 +36,7 @@ export interface UiStrings {
   lerdoHeader: string;
   lerdoBadge: string;
   lerdoIntro: string;
+  lerdoIntroMobile: string;
   lerdoVoicesTitle: string;
   lerdoVoicesSub: string;
   lerdoSummaryTitle: string;
@@ -48,6 +49,10 @@ export interface UiStrings {
   proHeader: string;
   proBadge: string;
   audioLangLabel: string;
+  backendLabel: string;
+  backendAuto: string;
+  backendWasm: string;
+  backendWebGpu: string;
   tipLabel: string;
   tipWebGpu: string;
   tipCpu: string;
@@ -166,6 +171,8 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIÓNS',
     lerdoIntro:
       'Xa escollemos por ti o idioma automático e o motor equilibrado para que non teñas que pensar. Marca se queres extras e dálle caña:',
+    lerdoIntroMobile:
+      'Detectamos móbil: activamos o modo lixeiro en CPU (máis estable e sen colgar o teléfono). Marca se queres extras e dálle caña:',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por se falaban varios e queres escoitar un anaco de cada un para poñerlle nome.',
@@ -180,6 +187,10 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     proHeader: 'PANEL DE MANDO (MODO PRO)',
     proBadge: 'O MODELO BÁIXASE SÓ A 1ª VEZ',
     audioLangLabel: 'Idioma do audio / vídeo',
+    backendLabel: 'Motor de procesamento',
+    backendAuto: 'AUTO (RECOMENDADO)',
+    backendWasm: 'CPU / WASM (MÁIS ESTABLE)',
+    backendWebGpu: 'WEBGPU (PC CON GPU)',
     tipLabel: 'Consello para chapas de 1 hora',
     tipWebGpu:
       'Tes WebGPU aceso: en PC podes subir a PRECISO ou BESTIA sen medo. No móbil mellor RÁPIDO ou EQUILIBRADO.',
@@ -320,6 +331,8 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoBadge: 'MODO LERDO · CERO COMPLICACIONES',
     lerdoIntro:
       'Ya hemos elegido por ti el idioma automático y el motor equilibrado para que no tengas que pensar. Marca si quieres extras y dale caña:',
+    lerdoIntroMobile:
+      'Detectamos móvil: activamos el modo ligero en CPU (más estable y sin colgar el teléfono). Marca si quieres extras y dale caña:',
     lerdoVoicesTitle: 'SEPARAR VARIAS VOCES',
     lerdoVoicesSub:
       'Por si hablaban varios y quieres escuchar un trocito de cada uno para ponerle nombre.',
@@ -334,6 +347,10 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     proHeader: 'PANEL DE MANDO (MODO PRO)',
     proBadge: 'EL MODELO SE BAJA SOLO LA 1ª VEZ',
     audioLangLabel: 'Idioma del audio / vídeo',
+    backendLabel: 'Motor de procesamiento',
+    backendAuto: 'AUTO (RECOMENDADO)',
+    backendWasm: 'CPU / WASM (MÁS ESTABLE)',
+    backendWebGpu: 'WEBGPU (PC CON GPU)',
     tipLabel: 'Consejo para chapas de 1 hora',
     tipWebGpu:
       'Tienes WebGPU encendido: en PC puedes subir a PRECISO o BESTIA sin miedo. En móvil mejor RÁPIDO o EQUILIBRADO.',

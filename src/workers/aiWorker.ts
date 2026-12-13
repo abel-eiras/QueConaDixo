@@ -6,6 +6,7 @@ import {
 } from '@huggingface/transformers';
 import { SAMPLE_RATE } from '../constants';
 import type {
+  ComputeBackend,
   ModelId,
   TranscriptSegment,
   WorkerInboundMessage,
@@ -15,6 +16,18 @@ import type {
 // Always fetch from Hugging Face CDN and cache locally in browser Cache API
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+
+// Crucial for GitHub Pages (no COOP/COEP SharedArrayBuffer) and mobile browsers:
+// Avoid nested worker spawning and SharedArrayBuffer stalls inside ONNX Runtime Web.
+const wasmBackend = env.backends?.onnx?.wasm as
+  | { numThreads?: number; proxy?: boolean }
+  | undefined;
+if (wasmBackend) {
+  wasmBackend.proxy = false;
+  if (!self.crossOriginIsolated) {
+    wasmBackend.numThreads = 1;
+  }
+}
 
 let isCancelled = false;
 
@@ -33,7 +46,23 @@ function postMsg(msg: WorkerOutboundMessage): void {
   self.postMessage(msg);
 }
 
-async function detectWebGPU(): Promise<{ hasWebGPU: boolean; hasF16: boolean }> {
+function isMobileDevice(): boolean {
+  try {
+    const ua = self.navigator?.userAgent ?? '';
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
+      ua
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function detectCapabilities(): Promise<{
+  hasWebGPU: boolean;
+  hasF16: boolean;
+  isMobile: boolean;
+}> {
+  const isMobile = isMobileDevice();
   try {
     const nav = self.navigator as Navigator & {
       gpu?: {
@@ -42,13 +71,13 @@ async function detectWebGPU(): Promise<{ hasWebGPU: boolean; hasF16: boolean }> 
         } | null>;
       };
     };
-    if (!nav?.gpu) return { hasWebGPU: false, hasF16: false };
+    if (!nav?.gpu) return { hasWebGPU: false, hasF16: false, isMobile };
     const adapter = await nav.gpu.requestAdapter();
-    if (!adapter) return { hasWebGPU: false, hasF16: false };
+    if (!adapter) return { hasWebGPU: false, hasF16: false, isMobile };
     const hasF16 = Boolean(adapter.features?.has('shader-f16'));
-    return { hasWebGPU: true, hasF16 };
+    return { hasWebGPU: true, hasF16, isMobile };
   } catch {
-    return { hasWebGPU: false, hasF16: false };
+    return { hasWebGPU: false, hasF16: false, isMobile };
   }
 }
 
@@ -97,29 +126,58 @@ function makeProgressCallback(
   };
 }
 
-async function loadWhisperPipeline(modelId: ModelId) {
-  if (cachedAsrPipe && cachedAsrModelId === modelId && cachedAsrBackend) {
-    return { pipe: cachedAsrPipe, backend: cachedAsrBackend };
-  }
-
+async function disposeAsrCache() {
   if (cachedAsrPipe && typeof cachedAsrPipe.dispose === 'function') {
     await cachedAsrPipe.dispose().catch(() => undefined);
   }
   cachedAsrPipe = null;
   cachedAsrModelId = null;
+  cachedAsrBackend = null;
+}
 
-  const { hasWebGPU, hasF16 } = await detectWebGPU();
+async function loadWhisperPipeline(
+  modelId: ModelId,
+  preferredBackend: ComputeBackend
+) {
+  const { hasWebGPU, hasF16, isMobile } = await detectCapabilities();
+
+  // Android/iOS mobile WebGPU frequently deadlocks ONNX Runtime Web on Adreno/Mali GPUs.
+  // In 'auto' mode, use rock-solid WASM q8 on mobile and WebGPU on desktop.
+  const shouldTryWebGPU =
+    preferredBackend === 'webgpu'
+      ? hasWebGPU
+      : preferredBackend === 'auto'
+        ? hasWebGPU && !isMobile
+        : false;
+
+  const targetBackend: 'webgpu' | 'wasm' = shouldTryWebGPU ? 'webgpu' : 'wasm';
+
+  if (
+    cachedAsrPipe &&
+    cachedAsrModelId === modelId &&
+    cachedAsrBackend === targetBackend
+  ) {
+    return { pipe: cachedAsrPipe, backend: cachedAsrBackend, isMobile };
+  }
+
+  await disposeAsrCache();
+
   const progress_callback = makeProgressCallback(
     'loading-model',
     'Baixando modelo Whisper (só a 1ª vez, logo queda en caché)...'
   );
 
-  if (hasWebGPU) {
+  if (shouldTryWebGPU) {
     try {
+      // Use fp32 encoder for tiny/base/small (avoids fp16 NaNs/stalls across GPU drivers)
+      // and fp16 only for large-v3-turbo when shader-f16 is supported.
+      const useFp16Encoder =
+        hasF16 && modelId === 'onnx-community/whisper-large-v3-turbo';
+
       const pipe = await pipeline('automatic-speech-recognition', modelId, {
         device: 'webgpu',
         dtype: {
-          encoder_model: hasF16 ? 'fp16' : 'fp32',
+          encoder_model: useFp16Encoder ? 'fp16' : 'fp32',
           decoder_model_merged: 'q4',
         },
         progress_callback,
@@ -127,13 +185,13 @@ async function loadWhisperPipeline(modelId: ModelId) {
       cachedAsrPipe = pipe;
       cachedAsrModelId = modelId;
       cachedAsrBackend = 'webgpu';
-      return { pipe, backend: 'webgpu' as const };
+      return { pipe, backend: 'webgpu' as const, isMobile };
     } catch {
       postMsg({
         type: 'progress',
         stage: 'loading-model',
         percent: 5,
-        message: 'WebGPU non dispoñible para este modelo, cambiando a CPU/WASM...',
+        message: 'WebGPU non respondeu ben, cambiando a modo CPU/WASM...',
       });
     }
   }
@@ -149,7 +207,7 @@ async function loadWhisperPipeline(modelId: ModelId) {
   cachedAsrPipe = pipe;
   cachedAsrModelId = modelId;
   cachedAsrBackend = 'wasm';
-  return { pipe, backend: 'wasm' as const };
+  return { pipe, backend: 'wasm' as const, isMobile };
 }
 
 async function loadSpeakerEmbeddingModel() {
@@ -166,6 +224,7 @@ async function loadSpeakerEmbeddingModel() {
     progress_callback,
   });
   cachedSvModel = await AutoModel.from_pretrained(svModelId, {
+    device: 'wasm',
     dtype: 'q8',
     progress_callback,
   });
@@ -181,11 +240,15 @@ async function handleTranscribe(
   audio: Float32Array,
   modelId: ModelId,
   language: string,
-  enableDiarization: boolean
+  enableDiarization: boolean,
+  preferredBackend: ComputeBackend
 ) {
   isCancelled = false;
 
-  const { pipe, backend } = await loadWhisperPipeline(modelId);
+  let { pipe, backend, isMobile } = await loadWhisperPipeline(
+    modelId,
+    preferredBackend
+  );
   if (isCancelled) {
     postMsg({ type: 'cancelled' });
     return;
@@ -193,13 +256,16 @@ async function handleTranscribe(
 
   const totalDuration = audio.length / SAMPLE_RATE;
 
-  // Macro-windowing (90s windows, 4s overlap) keeps memory flat and gives live progress on 1h+ audio
-  const WINDOW_SEC = 90;
-  const OVERLAP_SEC = 4;
+  // 30-second native Whisper windows (with 2s overlap) provide:
+  // 1. Immediate progress updates on every single chunk (never looks frozen at 2%!)
+  // 2. 3x lower peak memory usage on mobile phones
+  // 3. Live streaming text every few seconds
+  const WINDOW_SEC = 30;
+  const OVERLAP_SEC = 2;
   const STEP_SEC = WINDOW_SEC - OVERLAP_SEC;
 
   const windows: Array<{ startSec: number; endSec: number }> = [];
-  if (totalDuration <= WINDOW_SEC + 10) {
+  if (totalDuration <= WINDOW_SEC + 2) {
     windows.push({ startSec: 0, endSec: totalDuration });
   } else {
     let cursor = 0;
@@ -235,8 +301,6 @@ async function handleTranscribe(
     });
 
     const options: Record<string, unknown> = {
-      chunk_length_s: 30,
-      stride_length_s: 5,
       return_timestamps: true,
       task: 'transcribe',
     };
@@ -245,7 +309,27 @@ async function handleTranscribe(
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const output: any = await pipe(slice, options);
+    let output: any;
+    try {
+      output = await pipe(slice, options);
+    } catch (err) {
+      // Runtime fallback: if WebGPU crashes/loses device during inference, seamlessly switch to WASM and retry!
+      if (backend === 'webgpu') {
+        postMsg({
+          type: 'progress',
+          stage: 'loading-model',
+          percent: Math.max(5, percentBefore),
+          message: 'WebGPU fallou neste bloque, cambiando a CPU/WASM...',
+          detail: err instanceof Error ? err.message : undefined,
+        });
+        const fallback = await loadWhisperPipeline(modelId, 'wasm');
+        pipe = fallback.pipe;
+        backend = fallback.backend;
+        output = await pipe(slice, options);
+      } else {
+        throw err;
+      }
+    }
 
     const rawChunks: Array<{ text?: string; timestamp?: [number | null, number | null] }> =
       Array.isArray(output?.chunks) && output.chunks.length > 0
@@ -265,7 +349,10 @@ async function handleTranscribe(
           : Math.min(win.endSec - win.startSec, relStart + 4);
 
       const absStart = Math.max(0, win.startSec + relStart);
-      const absEnd = Math.min(totalDuration, Math.max(absStart + 0.2, win.startSec + relEnd));
+      const absEnd = Math.min(
+        totalDuration,
+        Math.max(absStart + 0.2, win.startSec + relEnd)
+      );
 
       const prev = allSegments[allSegments.length - 1];
       if (prev) {
@@ -311,6 +398,7 @@ async function handleTranscribe(
 
     try {
       const { processor, model } = await loadSpeakerEmbeddingModel();
+      const maxClip = isMobile ? 3.5 : 5.5;
 
       const totalSegs = allSegments.length;
       for (let i = 0; i < totalSegs; i++) {
@@ -323,7 +411,6 @@ async function handleTranscribe(
         const dur = seg.end - seg.start;
 
         if (dur >= 0.75) {
-          const maxClip = 5.5;
           const clipStart =
             dur > maxClip ? seg.start + (dur - maxClip) / 2 : seg.start;
           const clipEnd = Math.min(seg.end, clipStart + maxClip);
@@ -341,7 +428,7 @@ async function handleTranscribe(
           }
         }
 
-        if (i % 4 === 0 || i === totalSegs - 1) {
+        if (i % 2 === 0 || i === totalSegs - 1) {
           postMsg({
             type: 'progress',
             stage: 'diarizing',
@@ -374,7 +461,7 @@ self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage
 
   try {
     if (data.type === 'check-capabilities') {
-      const caps = await detectWebGPU();
+      const caps = await detectCapabilities();
       postMsg({ type: 'capabilities', ...caps });
       return;
     }
@@ -389,7 +476,8 @@ self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage
         data.audio,
         data.modelId,
         data.language,
-        data.enableDiarization
+        data.enableDiarization,
+        data.preferredBackend ?? 'auto'
       );
     }
   } catch (err) {

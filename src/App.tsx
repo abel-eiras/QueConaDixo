@@ -11,6 +11,7 @@ import { APP_NAME } from './constants';
 import { UI_STRINGS, type UiLang, type UiMode } from './i18n';
 import type {
   AppStage,
+  ComputeBackend,
   DecodedAudioMeta,
   ModelId,
   SpeakerProfile,
@@ -55,6 +56,11 @@ export function App() {
   const t = UI_STRINGS[uiLang];
 
   const [hasWebGPU, setHasWebGPU] = useState<boolean | null>(null);
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
+      navigator.userAgent
+    )
+  );
   const [stage, setStage] = useState<AppStage>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -65,7 +71,15 @@ export function App() {
 
   // Config state
   const [language, setLanguage] = useState<string>('auto');
-  const [modelId, setModelId] = useState<ModelId>('onnx-community/whisper-base');
+  const [modelId, setModelId] = useState<ModelId>(() =>
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
+      navigator.userAgent
+    )
+      ? 'onnx-community/whisper-tiny'
+      : 'onnx-community/whisper-base'
+  );
+  const [preferredBackend, setPreferredBackend] =
+    useState<ComputeBackend>('auto');
   const [enableDiarization, setEnableDiarization] = useState<boolean>(true);
   const [speakerTarget, setSpeakerTarget] = useState<SpeakerCountTarget>('auto');
   const [enableSummary, setEnableSummary] = useState<boolean>(false);
@@ -131,8 +145,12 @@ export function App() {
     setActiveClipKey(null);
   }, []);
 
-  // Initialize dedicated AI Web Worker
-  useEffect(() => {
+  const spawnWorker = useCallback(() => {
+    if (workerRef.current) {
+      workerRef.current.terminate();
+      workerRef.current = null;
+    }
+
     const worker = new Worker(new URL('./workers/aiWorker.ts', import.meta.url), {
       type: 'module',
     });
@@ -143,6 +161,7 @@ export function App() {
 
       if (msg.type === 'capabilities') {
         setHasWebGPU(msg.hasWebGPU);
+        setIsMobile(msg.isMobile);
         return;
       }
 
@@ -199,13 +218,19 @@ export function App() {
     };
 
     worker.postMessage({ type: 'check-capabilities' });
+  }, []);
 
+  // Initialize dedicated AI Web Worker
+  useEffect(() => {
+    spawnWorker();
     return () => {
-      worker.terminate();
-      workerRef.current = null;
+      if (workerRef.current) {
+        workerRef.current.terminate();
+        workerRef.current = null;
+      }
       stopPlayback();
     };
-  }, [stopPlayback]);
+  }, [spawnWorker, stopPlayback]);
 
   const handleChangeLang = (nextLang: UiLang) => {
     setUiLang(nextLang);
@@ -264,9 +289,17 @@ export function App() {
     setProgressMessage(t.initWhisperMsg);
     setProgressDetail(t.initWhisperDetail);
 
+    // In LERDO mode: whisper-tiny + WASM on mobile (fast & never hangs Android WebGPU),
+    // whisper-base + auto on desktop.
     const chosenModel: ModelId =
-      uiMode === 'lerdo' ? 'onnx-community/whisper-base' : modelId;
+      uiMode === 'lerdo'
+        ? isMobile
+          ? 'onnx-community/whisper-tiny'
+          : 'onnx-community/whisper-base'
+        : modelId;
     const chosenLanguage = uiMode === 'lerdo' ? 'auto' : language;
+    const chosenBackend: ComputeBackend =
+      uiMode === 'lerdo' ? (isMobile ? 'wasm' : 'auto') : preferredBackend;
 
     workerRef.current.postMessage({
       type: 'transcribe',
@@ -274,11 +307,17 @@ export function App() {
       modelId: chosenModel,
       language: chosenLanguage,
       enableDiarization,
+      preferredBackend: chosenBackend,
     });
   };
 
   const handleCancel = () => {
-    workerRef.current?.postMessage({ type: 'cancel' });
+    // Hard-terminate & respawn the worker so cancelling works instantly even mid-inference
+    spawnWorker();
+    setStage('idle');
+    setProgressMessage(t.cancelledMsg);
+    setProgressDetail('');
+    setLiveSegments([]);
   };
 
   const handleLoadDemo = () => {
@@ -449,14 +488,17 @@ export function App() {
         uiMode={uiMode}
         language={language}
         modelId={modelId}
+        preferredBackend={preferredBackend}
         enableDiarization={enableDiarization}
         speakerTarget={speakerTarget}
         enableSummary={enableSummary}
         canStart={Boolean(audioMeta && pcmRef.current)}
         isBusy={isBusy}
         hasWebGPU={hasWebGPU}
+        isMobile={isMobile}
         onLanguageChange={setLanguage}
         onModelChange={setModelId}
+        onBackendChange={setPreferredBackend}
         onToggleDiarization={setEnableDiarization}
         onSpeakerTargetChange={setSpeakerTarget}
         onToggleSummary={setEnableSummary}

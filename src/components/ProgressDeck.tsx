@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Radio, Square } from 'lucide-react';
 import { UI_STRINGS, type UiLang } from '../i18n';
 import type { AppStage, TranscriptSegment } from '../types';
@@ -24,6 +25,15 @@ export function ProgressDeck({
 }: ProgressDeckProps) {
   const t = UI_STRINGS[uiLang];
   const safePercent = Math.max(2, Math.min(100, Math.round(percent)));
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    setElapsedSec(0);
+    const id = window.setInterval(() => {
+      setElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const stageLabels: Record<string, string> = {
     decoding: t.stageDecoding,
@@ -41,6 +51,16 @@ export function ProgressDeck({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.85rem',
+              color: '#fff7e4',
+              opacity: 0.85,
+            }}
+          >
+            ⏱ {formatClock(elapsedSec)}
+          </span>
           <span className="progress-percent">{safePercent}%</span>
           <button
             type="button"
