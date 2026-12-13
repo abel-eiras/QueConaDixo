@@ -60,8 +60,6 @@ export interface UiStrings {
   proVoicesSub: string;
   proSummaryTitle: string;
   proSummarySub: string;
-  summaryOptInstant: string;
-  summaryOptLlm: string;
   proCta: string;
   proCtaBusy: string;
   speakerTargetAuto: string;
@@ -72,13 +70,11 @@ export interface UiStrings {
   stageLoading: string;
   stageTranscribing: string;
   stageDiarizing: string;
-  stageSummarizing: string;
   stageDefault: string;
   cancelBtn: string;
   cancelledMsg: string;
   initWhisperMsg: string;
   initWhisperDetail: string;
-  initSummaryMsg: string;
 
   // Step 03 - Speakers
   speakersTitle: (count: number) => string;
@@ -110,17 +106,15 @@ export interface UiStrings {
 
   // Step 05 - Summary
   summaryTitle: string;
-  summaryBtnExtractive: string;
-  summaryBtnLlm: string;
+  summaryRefreshBtn: string;
   summaryEmptyPrompt: string;
   summaryGenInstant: string;
-  summaryGenLlm: string;
   copySummary: string;
   copiedSummary: string;
   downloadSummary: string;
-  summaryModeLabel: string;
-  summaryModeLlm: string;
-  summaryModeExtractive: string;
+  copyPlainForAi: string;
+  copiedPlainForAi: string;
+  summaryBadgeZeroMb: string;
 
   // Summary output headings (plain text)
   sumHeadingGeneral: string;
@@ -181,7 +175,7 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoCta: 'TRANSCRIBIR XA!',
     lerdoCtaBusy: 'TRABALLANDO EN LOCAL... PACIENCIA',
     lerdoSwitchToPro:
-      'Botas de menos tocar botóns de modelo, idioma ou IA? Cambia a modo PRO arriba.',
+      'Botas de menos tocar botóns de modelo ou idioma? Cambia a modo PRO arriba.',
 
     proHeader: 'PANEL DE MANDO (MODO PRO)',
     proBadge: 'O MODELO BÁIXASE SÓ A 1ª VEZ',
@@ -221,11 +215,9 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     proVoicesTitle: 'IDENTIFICAR VARIAS VOCES',
     proVoicesSub:
       'Detecta quen fala en cada momento e déixache escoitar un anaco de cada voz para poñerlle nome.',
-    proSummaryTitle: 'INCLUÍR RESUMO (TXT PLANO)',
+    proSummaryTitle: 'INCLUÍR RESUMO RÁPIDO (0 MB)',
     proSummarySub:
-      'Xera un resumo sen marcas de tempo listo para copiar ou descargar á parte en .txt.',
-    summaryOptInstant: 'INSTANTÁNEO (0 MB)',
-    summaryOptLlm: 'IA LOCAL QWEN2.5 (~380 MB)',
+      'Xera un resumo extractivo en texto plano sen marcas de tempo (funciona ao instante incluso no móbil).',
     proCta: 'TRANSCRIBIR AGORA EN LOCAL',
     proCtaBusy: 'PROCESANDO EN LOCAL...',
     speakerTargetAuto: 'AUTO',
@@ -235,13 +227,11 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     stageLoading: 'BAIXANDO MODELO (CACHÉ LOCAL)',
     stageTranscribing: 'TRANSCRIBINDO A CHAPA',
     stageDiarizing: 'SEPARANDO AS VOCES',
-    stageSummarizing: 'COCIÑANDO O RESUMO LOCAL',
     stageDefault: 'PROCESANDO',
     cancelBtn: 'PARAR ISTO',
     cancelledMsg: 'Proceso cancelado. Aquí non pasou nada.',
     initWhisperMsg: 'Arrancando o motor Whisper no teu navegador...',
     initWhisperDetail: 'Sen subir nin un byte a Internet',
-    initSummaryMsg: 'Preparando resumo con IA local (Qwen2.5)...',
 
     speakersTitle: (count) =>
       `QUEN É QUEN? (${count} ${count === 1 ? 'VOZ DETECTADA' : 'VOCES DETECTADAS'})`,
@@ -272,25 +262,23 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     playSegmentTitle: 'Escoitar este anaco',
 
     summaryTitle: 'RESUMO AO GRAO (TEXTO PLANO SEN HORAS)',
-    summaryBtnExtractive: 'EXTRACTIVO (0 MB)',
-    summaryBtnLlm: 'IA LOCAL QWEN2.5',
+    summaryRefreshBtn: 'REXERAR',
     summaryEmptyPrompt:
-      'Prefires non ler o testamento enteiro? Sácate un resumo en texto plano sen marcas de tempo:',
-    summaryGenInstant: 'XERAR RESUMO INSTANTÁNEO',
-    summaryGenLlm: 'XERAR CON IA LOCAL (QWEN2.5)',
+      'Prefires non ler o testamento enteiro? Sácate un resumo instantáneo (0 MB) ou copia o texto limpo para pegalo na túa IA favorita:',
+    summaryGenInstant: 'XERAR RESUMO RÁPIDO',
     copySummary: 'COPIAR RESUMO',
     copiedSummary: 'RESUMO COPIADO!',
     downloadSummary: 'DESCARGAR RESUMO .TXT',
-    summaryModeLabel: 'MODO',
-    summaryModeLlm: 'IA LOCAL QWEN2.5',
-    summaryModeExtractive: 'EXTRACTIVO INSTANTÁNEO',
+    copyPlainForAi: 'COPIAR TEXTO LIMPO (PARA A TÚA IA)',
+    copiedPlainForAi: 'TEXTO COPIADO!',
+    summaryBadgeZeroMb: '0 MB · INSTANTÁNEO',
 
     sumHeadingGeneral: 'RESUMO XERAL',
     sumTopicsPrefix: 'Temas principais',
     sumSpeakersPrefix: 'Voces detectadas',
     sumHeadingKeyPoints: 'IDEAS CLAVE',
 
-    footerLeft: 'Whisper + WavLM + Qwen2.5 + FFmpeg correndo no teu navegador',
+    footerLeft: 'Whisper + WavLM + FFmpeg correndo no teu navegador',
     footerRight: 'CERO SUBIDAS · CERO CONTAS · CERO SERVIDORES',
     errorDecodeFallback: 'Non puidemos ler ese arquivo de audio ou vídeo.',
     errorWorkerFallback: 'Algo petou no motor local de IA.',
@@ -341,7 +329,7 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     lerdoCta: '¡TRANSCRIBIR YA!',
     lerdoCtaBusy: 'TRABAJANDO EN LOCAL... PACIENCIA',
     lerdoSwitchToPro:
-      '¿Echas de menos tocar botones de modelo, idioma o IA? Cambia a modo PRO arriba.',
+      '¿Echas de menos tocar botones de modelo o idioma? Cambia a modo PRO arriba.',
 
     proHeader: 'PANEL DE MANDO (MODO PRO)',
     proBadge: 'EL MODELO SE BAJA SOLO LA 1ª VEZ',
@@ -381,11 +369,9 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     proVoicesTitle: 'IDENTIFICAR VARIAS VOCES',
     proVoicesSub:
       'Detecta quién habla en cada momento y te deja escuchar un trocito de cada voz para ponerle nombre.',
-    proSummaryTitle: 'INCLUIR RESUMEN (TXT PLANO)',
+    proSummaryTitle: 'INCLUIR RESUMEN RÁPIDO (0 MB)',
     proSummarySub:
-      'Genera un resumen sin marcas de tiempo listo para copiar o descargar aparte en .txt.',
-    summaryOptInstant: 'INSTANTÁNEO (0 MB)',
-    summaryOptLlm: 'IA LOCAL QWEN2.5 (~380 MB)',
+      'Genera un resumen extractivo en texto plano sin marcas de tiempo (al instante incluso en el móvil).',
     proCta: 'TRANSCRIBIR AHORA EN LOCAL',
     proCtaBusy: 'PROCESANDO EN LOCAL...',
     speakerTargetAuto: 'AUTO',
@@ -395,13 +381,11 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     stageLoading: 'BAJANDO MODELO (CACHÉ LOCAL)',
     stageTranscribing: 'TRANSCRIBIENDO LA CHAPA',
     stageDiarizing: 'SEPARANDO LAS VOCES',
-    stageSummarizing: 'COCINANDO EL RESUMEN LOCAL',
     stageDefault: 'PROCESANDO',
     cancelBtn: 'PARAR ESTO',
     cancelledMsg: 'Proceso cancelado. Aquí no ha pasado nada.',
     initWhisperMsg: 'Arrancando el motor Whisper en tu navegador...',
     initWhisperDetail: 'Sin subir ni un byte a Internet',
-    initSummaryMsg: 'Preparando resumen con IA local (Qwen2.5)...',
 
     speakersTitle: (count) =>
       `¿QUIÉN ES QUIÉN? (${count} ${count === 1 ? 'VOZ DETECTADA' : 'VOCES DETECTADAS'})`,
@@ -432,25 +416,23 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     playSegmentTitle: 'Escuchar este fragmento',
 
     summaryTitle: 'RESUMEN AL GRANO (TEXTO PLANO SIN HORAS)',
-    summaryBtnExtractive: 'EXTRACTIVO (0 MB)',
-    summaryBtnLlm: 'IA LOCAL QWEN2.5',
+    summaryRefreshBtn: 'REGENERAR',
     summaryEmptyPrompt:
-      '¿Prefieres no leerte el testamento entero? Sácate un resumen en texto plano sin marcas de tiempo:',
-    summaryGenInstant: 'GENERAR RESUMEN INSTANTÁNEO',
-    summaryGenLlm: 'GENERAR CON IA LOCAL (QWEN2.5)',
+      '¿Prefieres no leerte el testamento entero? Sácate un resumen instantáneo (0 MB) o copia el texto limpio para llevarlo a tu IA favorita:',
+    summaryGenInstant: 'GENERAR RESUMEN RÁPIDO',
     copySummary: 'COPIAR RESUMEN',
     copiedSummary: '¡RESUMEN COPIADO!',
     downloadSummary: 'DESCARGAR RESUMEN .TXT',
-    summaryModeLabel: 'MODO',
-    summaryModeLlm: 'IA LOCAL QWEN2.5',
-    summaryModeExtractive: 'EXTRACTIVO INSTANTÁNEO',
+    copyPlainForAi: 'COPIAR TEXTO LIMPIO (PARA TU IA)',
+    copiedPlainForAi: '¡TEXTO COPIADO!',
+    summaryBadgeZeroMb: '0 MB · INSTANTÁNEO',
 
     sumHeadingGeneral: 'RESUMEN GENERAL',
     sumTopicsPrefix: 'Temas principales',
     sumSpeakersPrefix: 'Participantes detectados',
     sumHeadingKeyPoints: 'IDEAS CLAVE',
 
-    footerLeft: 'Whisper + WavLM + Qwen2.5 + FFmpeg corriendo en tu navegador',
+    footerLeft: 'Whisper + WavLM + FFmpeg corriendo en tu navegador',
     footerRight: 'CERO SUBIDAS · CERO CUENTAS · CERO SERVIDORES',
     errorDecodeFallback: 'No pudimos leer ese archivo de audio o vídeo.',
     errorWorkerFallback: 'Algo petó en el motor local de IA.',

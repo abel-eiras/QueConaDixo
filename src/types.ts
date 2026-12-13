@@ -4,15 +4,12 @@ export type ModelId =
   | 'onnx-community/whisper-small'
   | 'onnx-community/whisper-large-v3-turbo';
 
-export type SummaryMode = 'extractive' | 'llm';
-
 export type AppStage =
   | 'idle'
   | 'decoding'
   | 'loading-model'
   | 'transcribing'
   | 'diarizing'
-  | 'summarizing'
   | 'done'
   | 'error';
 
@@ -77,7 +74,7 @@ export interface DownloadFileProgress {
 
 export interface WorkerProgressEvent {
   type: 'progress';
-  stage: 'loading-model' | 'transcribing' | 'diarizing' | 'summarizing';
+  stage: 'loading-model' | 'transcribing' | 'diarizing';
   percent: number;
   message: string;
   detail?: string;
@@ -90,12 +87,6 @@ export interface WorkerTranscribeResult {
   segments: TranscriptSegment[];
   detectedLanguage?: string;
   backend: 'webgpu' | 'wasm';
-}
-
-export interface WorkerSummaryResult {
-  type: 'summary-complete';
-  summary: string;
-  mode: SummaryMode;
 }
 
 export interface WorkerCancelledEvent {
@@ -117,7 +108,6 @@ export type WorkerOutboundMessage =
   | WorkerReadyEvent
   | WorkerProgressEvent
   | WorkerTranscribeResult
-  | WorkerSummaryResult
   | WorkerCancelledEvent
   | WorkerErrorEvent;
 
@@ -127,12 +117,6 @@ export interface TranscribeJobPayload {
   modelId: ModelId;
   language: string; // 'auto' or whisper language name
   enableDiarization: boolean;
-}
-
-export interface SummarizeJobPayload {
-  type: 'summarize';
-  transcriptText: string;
-  languageHint: string;
 }
 
 export interface CancelJobPayload {
@@ -146,5 +130,4 @@ export interface CheckCapabilitiesPayload {
 export type WorkerInboundMessage =
   | CheckCapabilitiesPayload
   | TranscribeJobPayload
-  | SummarizeJobPayload
   | CancelJobPayload;

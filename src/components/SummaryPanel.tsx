@@ -1,47 +1,56 @@
 import { useState } from 'react';
-import { Check, Copy, Cpu, Download, RefreshCw, Sparkles } from 'lucide-react';
+import { Check, Copy, Download, RefreshCw, Sparkles } from 'lucide-react';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
-import type { SummaryMode } from '../types';
 import { downloadTextFile, getBaseFileName } from '../utils/srt';
 
 interface SummaryPanelProps {
   uiLang: UiLang;
   uiMode: UiMode;
   summary: string;
-  summaryMode: SummaryMode;
-  isGenerating: boolean;
+  plainTranscript: string;
   fileName: string;
   onChangeSummaryText: (text: string) => void;
-  onGenerateSummary: (mode: SummaryMode) => void;
+  onGenerateSummary: () => void;
+}
+
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  }
 }
 
 export function SummaryPanel({
   uiLang,
   uiMode,
   summary,
-  summaryMode,
-  isGenerating,
+  plainTranscript,
   fileName,
   onChangeSummaryText,
   onGenerateSummary,
 }: SummaryPanelProps) {
   const t = UI_STRINGS[uiLang];
-  const [copied, setCopied] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copiedPlain, setCopiedPlain] = useState(false);
 
-  const handleCopy = async () => {
+  const handleCopySummary = async () => {
     if (!summary.trim()) return;
-    try {
-      await navigator.clipboard.writeText(summary);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = summary;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    await copyText(summary);
+    setCopiedSummary(true);
+    setTimeout(() => setCopiedSummary(false), 2000);
+  };
+
+  const handleCopyPlain = async () => {
+    if (!plainTranscript.trim()) return;
+    await copyText(plainTranscript);
+    setCopiedPlain(true);
+    setTimeout(() => setCopiedPlain(false), 2000);
   };
 
   const handleDownload = () => {
@@ -65,25 +74,14 @@ export function SummaryPanel({
           </span>
         </div>
 
-        {uiMode === 'pro' && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-sm btn-yellow"
-              disabled={isGenerating}
-              onClick={() => onGenerateSummary('extractive')}
-            >
-              <RefreshCw size={13} /> {t.summaryBtnExtractive}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-cobalt"
-              disabled={isGenerating}
-              onClick={() => onGenerateSummary('llm')}
-            >
-              <Cpu size={13} /> {t.summaryBtnLlm}
-            </button>
-          </div>
+        {summary && uiMode === 'pro' && (
+          <button
+            type="button"
+            className="btn btn-sm btn-yellow"
+            onClick={onGenerateSummary}
+          >
+            <RefreshCw size={13} /> {t.summaryRefreshBtn}
+          </button>
         )}
       </div>
 
@@ -104,21 +102,18 @@ export function SummaryPanel({
               <button
                 type="button"
                 className="btn btn-yellow"
-                disabled={isGenerating}
-                onClick={() => onGenerateSummary('extractive')}
+                onClick={onGenerateSummary}
               >
                 <Sparkles size={16} /> {t.summaryGenInstant}
               </button>
-              {uiMode === 'pro' && (
-                <button
-                  type="button"
-                  className="btn btn-cobalt"
-                  disabled={isGenerating}
-                  onClick={() => onGenerateSummary('llm')}
-                >
-                  <Cpu size={16} /> {t.summaryGenLlm}
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn-cobalt"
+                onClick={handleCopyPlain}
+              >
+                {copiedPlain ? <Check size={16} /> : <Copy size={16} />}
+                {copiedPlain ? t.copiedPlainForAi : t.copyPlainForAi}
+              </button>
             </div>
           </div>
         ) : (
@@ -137,10 +132,10 @@ export function SummaryPanel({
                 <button
                   type="button"
                   className="btn btn-yellow"
-                  onClick={handleCopy}
+                  onClick={handleCopySummary}
                 >
-                  {copied ? <Check size={17} /> : <Copy size={17} />}
-                  {copied ? t.copiedSummary : t.copySummary}
+                  {copiedSummary ? <Check size={17} /> : <Copy size={17} />}
+                  {copiedSummary ? t.copiedSummary : t.copySummary}
                 </button>
                 <button
                   type="button"
@@ -149,15 +144,18 @@ export function SummaryPanel({
                 >
                   <Download size={17} /> {t.downloadSummary}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-cobalt"
+                  onClick={handleCopyPlain}
+                >
+                  {copiedPlain ? <Check size={17} /> : <Copy size={17} />}
+                  {copiedPlain ? t.copiedPlainForAi : t.copyPlainForAi}
+                </button>
               </div>
 
               {uiMode === 'pro' && (
-                <span className="sticker">
-                  {t.summaryModeLabel}:{' '}
-                  {summaryMode === 'llm'
-                    ? t.summaryModeLlm
-                    : t.summaryModeExtractive}
-                </span>
+                <span className="sticker">{t.summaryBadgeZeroMb}</span>
               )}
             </div>
 

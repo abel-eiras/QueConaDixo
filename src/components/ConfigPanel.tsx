@@ -1,7 +1,7 @@
 import { Check, Play, Sparkles, Users } from 'lucide-react';
 import { LANGUAGE_OPTIONS, MODEL_OPTIONS } from '../constants';
 import { UI_STRINGS, type UiLang, type UiMode } from '../i18n';
-import type { ModelId, SummaryMode } from '../types';
+import type { ModelId } from '../types';
 import type { SpeakerCountTarget } from '../utils/diarization';
 
 interface ConfigPanelProps {
@@ -12,7 +12,6 @@ interface ConfigPanelProps {
   enableDiarization: boolean;
   speakerTarget: SpeakerCountTarget;
   enableSummary: boolean;
-  summaryMode: SummaryMode;
   canStart: boolean;
   isBusy: boolean;
   hasWebGPU: boolean | null;
@@ -21,7 +20,6 @@ interface ConfigPanelProps {
   onToggleDiarization: (val: boolean) => void;
   onSpeakerTargetChange: (val: SpeakerCountTarget) => void;
   onToggleSummary: (val: boolean) => void;
-  onSummaryModeChange: (mode: SummaryMode) => void;
   onSwitchToPro: () => void;
   onStart: () => void;
 }
@@ -34,7 +32,6 @@ export function ConfigPanel({
   enableDiarization,
   speakerTarget,
   enableSummary,
-  summaryMode,
   canStart,
   isBusy,
   hasWebGPU,
@@ -43,7 +40,6 @@ export function ConfigPanel({
   onToggleDiarization,
   onSpeakerTargetChange,
   onToggleSummary,
-  onSummaryModeChange,
   onSwitchToPro,
   onStart,
 }: ConfigPanelProps) {
@@ -326,27 +322,6 @@ export function ConfigPanel({
                 <div className="check-sub">{t.proSummarySub}</div>
               </div>
             </div>
-
-            {enableSummary && (
-              <div className="pill-bar">
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  className={`pill-opt ${summaryMode === 'extractive' ? 'active' : ''}`}
-                  onClick={() => onSummaryModeChange('extractive')}
-                >
-                  {t.summaryOptInstant}
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  className={`pill-opt ${summaryMode === 'llm' ? 'active' : ''}`}
-                  onClick={() => onSummaryModeChange('llm')}
-                >
-                  {t.summaryOptLlm}
-                </button>
-              </div>
-            )}
           </div>
         </div>
 

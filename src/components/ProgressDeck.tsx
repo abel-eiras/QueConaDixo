@@ -30,7 +30,6 @@ export function ProgressDeck({
     'loading-model': t.stageLoading,
     transcribing: t.stageTranscribing,
     diarizing: t.stageDiarizing,
-    summarizing: t.stageSummarizing,
   };
 
   return (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { ConfigPanel } from './components/ConfigPanel';
 import { Header } from './components/Header';
@@ -14,7 +14,6 @@ import type {
   DecodedAudioMeta,
   ModelId,
   SpeakerProfile,
-  SummaryMode,
   TranscriptSegment,
   WorkerOutboundMessage,
 } from './types';
@@ -36,7 +35,7 @@ function readStoredLang(): UiLang {
   } catch {
     // ignore storage errors
   }
-  return 'gl'; // Galego first by default!
+  return 'gl';
 }
 
 function readStoredMode(): UiMode {
@@ -46,7 +45,7 @@ function readStoredMode(): UiMode {
   } catch {
     // ignore storage errors
   }
-  return 'lerdo'; // Light "lerdo" mode by default for zero-friction friends & family UX
+  return 'lerdo';
 }
 
 export function App() {
@@ -70,7 +69,6 @@ export function App() {
   const [enableDiarization, setEnableDiarization] = useState<boolean>(true);
   const [speakerTarget, setSpeakerTarget] = useState<SpeakerCountTarget>('auto');
   const [enableSummary, setEnableSummary] = useState<boolean>(false);
-  const [summaryMode, setSummaryMode] = useState<SummaryMode>('extractive');
 
   // Progress state
   const [progressPercent, setProgressPercent] = useState(0);
@@ -82,8 +80,6 @@ export function App() {
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [speakers, setSpeakers] = useState<SpeakerProfile[]>([]);
   const [summaryText, setSummaryText] = useState<string>('');
-  const [activeSummaryMode, setActiveSummaryMode] =
-    useState<SummaryMode>('extractive');
   const [summaryEditedManually, setSummaryEditedManually] = useState(false);
 
   // Inline audio sample playback state
@@ -95,8 +91,6 @@ export function App() {
   const workerRef = useRef<Worker | null>(null);
   const speakerTargetRef = useRef<SpeakerCountTarget>(speakerTarget);
   const enableSummaryRef = useRef<boolean>(enableSummary);
-  const summaryModeRef = useRef<SummaryMode>(summaryMode);
-  const languageRef = useRef<string>(language);
   const uiLangRef = useRef<UiLang>(uiLang);
   const uiModeRef = useRef<UiMode>(uiMode);
 
@@ -106,12 +100,6 @@ export function App() {
   useEffect(() => {
     enableSummaryRef.current = enableSummary;
   }, [enableSummary]);
-  useEffect(() => {
-    summaryModeRef.current = summaryMode;
-  }, [summaryMode]);
-  useEffect(() => {
-    languageRef.current = language;
-  }, [language]);
   useEffect(() => {
     uiLangRef.current = uiLang;
     document.documentElement.lang = uiLang;
@@ -142,30 +130,6 @@ export function App() {
     }
     setActiveClipKey(null);
   }, []);
-
-  const triggerLlmSummary = useCallback(
-    (segs: TranscriptSegment[], spks: SpeakerProfile[]) => {
-      if (!workerRef.current || segs.length === 0) return;
-      const plain = buildPlainTranscript(segs, spks);
-      if (!plain.trim()) return;
-      const strings = UI_STRINGS[uiLangRef.current];
-      setStage('summarizing');
-      setProgressPercent(5);
-      setProgressMessage(strings.initSummaryMsg);
-      setProgressDetail('');
-      workerRef.current.postMessage({
-        type: 'summarize',
-        transcriptText: plain,
-        languageHint:
-          languageRef.current !== 'auto'
-            ? languageRef.current
-            : uiLangRef.current === 'gl'
-              ? 'galician'
-              : 'spanish',
-      });
-    },
-    []
-  );
 
   // Initialize dedicated AI Web Worker
   useEffect(() => {
@@ -202,19 +166,12 @@ export function App() {
         setLiveSegments([]);
 
         if (enableSummaryRef.current) {
-          const useLlm =
-            uiModeRef.current === 'pro' && summaryModeRef.current === 'llm';
-          if (useLlm) {
-            triggerLlmSummary(clustered.segments, clustered.speakers);
-            return;
-          }
           const extSummary = generateExtractiveSummary(
             clustered.segments,
             clustered.speakers,
             uiLangRef.current
           );
           setSummaryText(extSummary);
-          setActiveSummaryMode('extractive');
           setSummaryEditedManually(false);
         }
 
@@ -223,17 +180,8 @@ export function App() {
         return;
       }
 
-      if (msg.type === 'summary-complete') {
-        setSummaryText(msg.summary);
-        setActiveSummaryMode(msg.mode);
-        setSummaryEditedManually(false);
-        setStage('done');
-        setProgressPercent(100);
-        return;
-      }
-
       if (msg.type === 'cancelled') {
-        setStage((prev) => (prev === 'summarizing' ? 'done' : 'idle'));
+        setStage('idle');
         setProgressMessage(UI_STRINGS[uiLangRef.current].cancelledMsg);
         setProgressDetail('');
         return;
@@ -241,7 +189,7 @@ export function App() {
 
       if (msg.type === 'error') {
         setErrorMsg(msg.message);
-        setStage((prev) => (prev === 'summarizing' ? 'done' : 'error'));
+        setStage('error');
       }
     };
 
@@ -257,17 +205,11 @@ export function App() {
       workerRef.current = null;
       stopPlayback();
     };
-  }, [stopPlayback, triggerLlmSummary]);
+  }, [stopPlayback]);
 
   const handleChangeLang = (nextLang: UiLang) => {
     setUiLang(nextLang);
-    // Keep extractive summary headings synchronized when switching UI language
-    if (
-      segments.length > 0 &&
-      summaryText &&
-      activeSummaryMode === 'extractive' &&
-      !summaryEditedManually
-    ) {
+    if (segments.length > 0 && summaryText && !summaryEditedManually) {
       setSummaryText(generateExtractiveSummary(segments, speakers, nextLang));
     }
   };
@@ -292,9 +234,7 @@ export function App() {
     } catch (err) {
       pcmRef.current = null;
       setAudioMeta(null);
-      setErrorMsg(
-        err instanceof Error ? err.message : t.errorDecodeFallback
-      );
+      setErrorMsg(err instanceof Error ? err.message : t.errorDecodeFallback);
       setStage('error');
     }
   };
@@ -324,7 +264,6 @@ export function App() {
     setProgressMessage(t.initWhisperMsg);
     setProgressDetail(t.initWhisperDetail);
 
-    // In LERDO mode always use zero-headache sensible defaults (whisper-base + auto language)
     const chosenModel: ModelId =
       uiMode === 'lerdo' ? 'onnx-community/whisper-base' : modelId;
     const chosenLanguage = uiMode === 'lerdo' ? 'auto' : language;
@@ -362,7 +301,6 @@ export function App() {
       uiLang
     );
     setSummaryText(ext);
-    setActiveSummaryMode('extractive');
     setSummaryEditedManually(false);
     setStage('done');
   };
@@ -395,11 +333,7 @@ export function App() {
       const updated = prev.map((sp) =>
         sp.id === speakerId ? { ...sp, customName } : sp
       );
-      if (
-        summaryText &&
-        activeSummaryMode === 'extractive' &&
-        !summaryEditedManually
-      ) {
+      if (summaryText && !summaryEditedManually) {
         setSummaryText(generateExtractiveSummary(segments, updated, uiLang));
       }
       return updated;
@@ -419,11 +353,7 @@ export function App() {
     setSegments(clustered.segments);
     setSpeakers(clustered.speakers);
 
-    if (
-      summaryText &&
-      activeSummaryMode === 'extractive' &&
-      !summaryEditedManually
-    ) {
+    if (summaryText && !summaryEditedManually) {
       setSummaryText(
         generateExtractiveSummary(clustered.segments, clustered.speakers, uiLang)
       );
@@ -451,27 +381,24 @@ export function App() {
     });
   };
 
-  const handleGenerateSummary = (mode: SummaryMode) => {
+  const handleGenerateSummary = () => {
     if (segments.length === 0) return;
     setEnableSummary(true);
-    setSummaryMode(mode);
-
-    if (mode === 'extractive') {
-      const ext = generateExtractiveSummary(segments, speakers, uiLang);
-      setSummaryText(ext);
-      setActiveSummaryMode('extractive');
-      setSummaryEditedManually(false);
-    } else {
-      triggerLlmSummary(segments, speakers);
-    }
+    const ext = generateExtractiveSummary(segments, speakers, uiLang);
+    setSummaryText(ext);
+    setSummaryEditedManually(false);
   };
+
+  const plainTranscript = useMemo(
+    () => buildPlainTranscript(segments, speakers),
+    [segments, speakers]
+  );
 
   const isBusy =
     stage === 'decoding' ||
     stage === 'loading-model' ||
     stage === 'transcribing' ||
-    stage === 'diarizing' ||
-    stage === 'summarizing';
+    stage === 'diarizing';
 
   const hasEmbeddings = segments.some(
     (s) => Array.isArray(s.embedding) && s.embedding.length > 0
@@ -525,7 +452,6 @@ export function App() {
         enableDiarization={enableDiarization}
         speakerTarget={speakerTarget}
         enableSummary={enableSummary}
-        summaryMode={summaryMode}
         canStart={Boolean(audioMeta && pcmRef.current)}
         isBusy={isBusy}
         hasWebGPU={hasWebGPU}
@@ -534,7 +460,6 @@ export function App() {
         onToggleDiarization={setEnableDiarization}
         onSpeakerTargetChange={setSpeakerTarget}
         onToggleSummary={setEnableSummary}
-        onSummaryModeChange={setSummaryMode}
         onSwitchToPro={() => setUiMode('pro')}
         onStart={handleStartTranscription}
       />
@@ -581,8 +506,7 @@ export function App() {
             uiLang={uiLang}
             uiMode={uiMode}
             summary={summaryText}
-            summaryMode={activeSummaryMode}
-            isGenerating={stage === 'summarizing'}
+            plainTranscript={plainTranscript}
             fileName={audioMeta?.fileName ?? 'transcripcion'}
             onChangeSummaryText={(txt) => {
               setSummaryText(txt);

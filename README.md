@@ -21,9 +21,8 @@
   - Descargar `.srt`
   - Descargar `.txt` (exactamente o mesmo contido coas marcas de tempo SRT)
 - **Resumo opcional en texto plano (sen marcas de tempo):**
-  - Modo **Instantáneo (0 MB)** extractivo multilingüe
-  - Modo **IA local (`Qwen2.5-0.5B-Instruct`)** correndo no propio navegador
-  - Copiable ao portapapeis ou descargable á parte como `*_resumo.txt`
+  - **Extractivo instantáneo (0 MB):** saca as ideas clave usando as frases reais da transcrición (sen inventar nada, funciona en galego e vai coma un tiro incluso no móbil).
+  - Tamén podes **copiar o texto limpo sen horas** cun clic para pegalo na túa IA favorita (Gemini, ChatGPT, Claude…), ou descargar o resumo á parte como `*_resumo.txt`.
 
 ---
 

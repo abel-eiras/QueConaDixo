@@ -29,9 +29,6 @@ let cachedSvProcessor: any = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let cachedSvModel: any = null;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let cachedLlmPipe: any = null;
-
 function postMsg(msg: WorkerOutboundMessage): void {
   self.postMessage(msg);
 }
@@ -56,7 +53,7 @@ async function detectWebGPU(): Promise<{ hasWebGPU: boolean; hasF16: boolean }> 
 }
 
 function makeProgressCallback(
-  stage: 'loading-model' | 'diarizing' | 'summarizing',
+  stage: 'loading-model' | 'diarizing',
   baseLabel: string
 ) {
   const fileProgressMap = new Map<string, number>();
@@ -105,7 +102,6 @@ async function loadWhisperPipeline(modelId: ModelId) {
     return { pipe: cachedAsrPipe, backend: cachedAsrBackend };
   }
 
-  // Release previous model if switching models
   if (cachedAsrPipe && typeof cachedAsrPipe.dispose === 'function') {
     await cachedAsrPipe.dispose().catch(() => undefined);
   }
@@ -115,7 +111,7 @@ async function loadWhisperPipeline(modelId: ModelId) {
   const { hasWebGPU, hasF16 } = await detectWebGPU();
   const progress_callback = makeProgressCallback(
     'loading-model',
-    'Descargando modelo Whisper (solo la 1ª vez, luego queda en caché)...'
+    'Baixando modelo Whisper (só a 1ª vez, logo queda en caché)...'
   );
 
   if (hasWebGPU) {
@@ -133,12 +129,11 @@ async function loadWhisperPipeline(modelId: ModelId) {
       cachedAsrBackend = 'webgpu';
       return { pipe, backend: 'webgpu' as const };
     } catch {
-      // Fall back gracefully to WASM if WebGPU fails on this GPU/driver
       postMsg({
         type: 'progress',
         stage: 'loading-model',
         percent: 5,
-        message: 'WebGPU no disponible para este modelo, cambiando a modo CPU/WASM...',
+        message: 'WebGPU non dispoñible para este modelo, cambiando a CPU/WASM...',
       });
     }
   }
@@ -164,7 +159,7 @@ async function loadSpeakerEmbeddingModel() {
   const svModelId = 'Xenova/wavlm-base-plus-sv';
   const progress_callback = makeProgressCallback(
     'diarizing',
-    'Cargando modelo de huellas de voz (WavLM, solo la 1ª vez)...'
+    'Cargando modelo de huellas de voz (WavLM, só a 1ª vez)...'
   );
 
   cachedSvProcessor = await AutoProcessor.from_pretrained(svModelId, {
@@ -178,41 +173,6 @@ async function loadSpeakerEmbeddingModel() {
   return { processor: cachedSvProcessor, model: cachedSvModel };
 }
 
-async function loadSummarizerModel() {
-  if (cachedLlmPipe) return cachedLlmPipe;
-
-  const llmModelId = 'onnx-community/Qwen2.5-0.5B-Instruct';
-  const { hasWebGPU } = await detectWebGPU();
-  const progress_callback = makeProgressCallback(
-    'summarizing',
-    'Descargando IA local para resumen (Qwen2.5, solo la 1ª vez)...'
-  );
-
-  if (hasWebGPU) {
-    try {
-      cachedLlmPipe = await pipeline('text-generation', llmModelId, {
-        device: 'webgpu',
-        dtype: 'q4',
-        progress_callback,
-      });
-      return cachedLlmPipe;
-    } catch {
-      // Fallback to WASM
-    }
-  }
-
-  cachedLlmPipe = await pipeline('text-generation', llmModelId, {
-    device: 'wasm',
-    dtype: 'q4',
-    progress_callback,
-  });
-  return cachedLlmPipe;
-}
-
-/**
- * Cleans up repetitive Whisper hallucinations (e.g. identical repeated phrases)
- * and normalizes whitespace.
- */
 function cleanSegmentText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
@@ -233,11 +193,7 @@ async function handleTranscribe(
 
   const totalDuration = audio.length / SAMPLE_RATE;
 
-  // Macro-windowing (90s windows, 4s overlap) ensures:
-  // 1. Live granular progress (0..100%) on 1-hour+ webinars
-  // 2. Live streaming transcript preview
-  // 3. Clean cancellation between windows
-  // 4. Flat memory usage
+  // Macro-windowing (90s windows, 4s overlap) keeps memory flat and gives live progress on 1h+ audio
   const WINDOW_SEC = 90;
   const OVERLAP_SEC = 4;
   const STEP_SEC = WINDOW_SEC - OVERLAP_SEC;
@@ -274,7 +230,7 @@ async function handleTranscribe(
       type: 'progress',
       stage: 'transcribing',
       percent: Math.max(2, percentBefore),
-      message: `Transcribiendo bloque ${wIdx + 1} de ${windows.length}...`,
+      message: `Transcribindo bloque ${wIdx + 1} de ${windows.length}...`,
       detail: `Motor: ${backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'} · ${Math.round(win.startSec)}s – ${Math.round(win.endSec)}s`,
     });
 
@@ -311,7 +267,6 @@ async function handleTranscribe(
       const absStart = Math.max(0, win.startSec + relStart);
       const absEnd = Math.min(totalDuration, Math.max(absStart + 0.2, win.startSec + relEnd));
 
-      // Skip overlap duplicates at macro-window seams
       const prev = allSegments[allSegments.length - 1];
       if (prev) {
         const midpoint = (absStart + absEnd) / 2;
@@ -341,8 +296,8 @@ async function handleTranscribe(
       type: 'progress',
       stage: 'transcribing',
       percent: Math.min(99, percentAfter),
-      message: `Transcribiendo bloque ${wIdx + 1} de ${windows.length}...`,
-      detail: `${allSegments.length} fragmentos transcritos`,
+      message: `Transcribindo bloque ${wIdx + 1} de ${windows.length}...`,
+      detail: `${allSegments.length} bloques transcritos`,
       partialSegments: allSegments.slice(-8),
     });
   }
@@ -367,9 +322,7 @@ async function handleTranscribe(
         const seg = allSegments[i];
         const dur = seg.end - seg.start;
 
-        // Only compute voiceprints on segments >= 0.75s so fingerprints stay clean
         if (dur >= 0.75) {
-          // Take up to 5.5s centered within the segment to stay fast on long webinars
           const maxClip = 5.5;
           const clipStart =
             dur > maxClip ? seg.start + (dur - maxClip) / 2 : seg.start;
@@ -393,18 +346,17 @@ async function handleTranscribe(
             type: 'progress',
             stage: 'diarizing',
             percent: Math.round(((i + 1) / totalSegs) * 100),
-            message: 'Analizando huellas de voz para separar hablantes...',
-            detail: `Fragmento ${i + 1} de ${totalSegs}`,
+            message: 'Analizando huellas de voz para separar falantes...',
+            detail: `Bloque ${i + 1} de ${totalSegs}`,
           });
         }
       }
     } catch (err) {
-      // Do not fail the entire transcription if diarization model fails to load
       postMsg({
         type: 'progress',
         stage: 'diarizing',
         percent: 100,
-        message: 'Transcripción lista (no se pudo completar la separación de voces).',
+        message: 'Transcrición lista (non se puido completar a separación de voces).',
         detail: err instanceof Error ? err.message : undefined,
       });
     }
@@ -414,143 +366,6 @@ async function handleTranscribe(
     type: 'transcribe-complete',
     segments: allSegments,
     backend,
-  });
-}
-
-async function handleSummarize(transcriptText: string, languageHint: string) {
-  isCancelled = false;
-
-  const generator = await loadSummarizerModel();
-  if (isCancelled) {
-    postMsg({ type: 'cancelled' });
-    return;
-  }
-
-  const langInstruction =
-    languageHint && languageHint !== 'auto'
-      ? `Responde en ${languageHint}.`
-      : 'Responde en el mismo idioma que la transcripción.';
-
-  // Split long transcripts into manageable chunks (~3600 chars)
-  const MAX_CHUNK_CHARS = 3600;
-  const rawChunks: string[] = [];
-  if (transcriptText.length <= MAX_CHUNK_CHARS) {
-    rawChunks.push(transcriptText);
-  } else {
-    const paragraphs = transcriptText.split(/\n+/);
-    let current = '';
-    for (const p of paragraphs) {
-      if ((current + '\n' + p).length > MAX_CHUNK_CHARS && current.length > 0) {
-        rawChunks.push(current.trim());
-        current = p;
-      } else {
-        current = current ? `${current}\n${p}` : p;
-      }
-    }
-    if (current.trim()) rawChunks.push(current.trim());
-  }
-
-  // Cap to 6 evenly sampled chunks for very long multi-hour webinars to keep browser time reasonable
-  let chunks = rawChunks;
-  if (rawChunks.length > 6) {
-    const sampled: string[] = [];
-    for (let i = 0; i < 6; i++) {
-      const idx = Math.floor((i * (rawChunks.length - 1)) / 5);
-      sampled.push(rawChunks[idx]);
-    }
-    chunks = sampled;
-  }
-
-  const partialSummaries: string[] = [];
-
-  for (let i = 0; i < chunks.length; i++) {
-    if (isCancelled) {
-      postMsg({ type: 'cancelled' });
-      return;
-    }
-
-    postMsg({
-      type: 'progress',
-      stage: 'summarizing',
-      percent: Math.round((i / (chunks.length + (chunks.length > 1 ? 1 : 0))) * 100),
-      message:
-        chunks.length > 1
-          ? `Resumiendo parte ${i + 1} de ${chunks.length} con IA local...`
-          : 'Redactando resumen en texto plano con IA local...',
-    });
-
-    const messages = [
-      {
-        role: 'system',
-        content: `Eres un asistente que resume transcripciones de audio y webinars en texto plano claro, sin marcas de tiempo y sin formato markdown complejo. ${langInstruction}`,
-      },
-      {
-        role: 'user',
-        content: `Resume las ideas principales de este texto en párrafos breves y viñetas simples con guiones (-). No incluyas marcas de tiempo:\n\n${chunks[i]}`,
-      },
-    ];
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const out: any = await generator(messages, {
-      max_new_tokens: 260,
-      temperature: 0.3,
-      do_sample: false,
-    });
-
-    const generated = out?.[0]?.generated_text;
-    const reply = Array.isArray(generated)
-      ? String(generated[generated.length - 1]?.content ?? '').trim()
-      : String(generated ?? '').trim();
-
-    if (reply) partialSummaries.push(reply);
-  }
-
-  let finalSummary = partialSummaries.join('\n\n');
-
-  // If multiple chunks were summarized, combine them into one cohesive summary
-  if (partialSummaries.length > 1 && !isCancelled) {
-    postMsg({
-      type: 'progress',
-      stage: 'summarizing',
-      percent: 88,
-      message: 'Sintetizando el resumen final...',
-    });
-
-    const mergeMessages = [
-      {
-        role: 'system',
-        content: `Sintetiza estos resúmenes parciales en un único resumen claro y coherente en texto plano, sin marcas de tiempo. ${langInstruction}`,
-      },
-      {
-        role: 'user',
-        content: `Combina estos puntos en un resumen final estructurado (Resumen breve + Puntos clave con guiones):\n\n${partialSummaries.join('\n\n---\n\n')}`,
-      },
-    ];
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mergedOut: any = await generator(mergeMessages, {
-      max_new_tokens: 340,
-      temperature: 0.3,
-      do_sample: false,
-    });
-    const generated = mergedOut?.[0]?.generated_text;
-    const mergedReply = Array.isArray(generated)
-      ? String(generated[generated.length - 1]?.content ?? '').trim()
-      : String(generated ?? '').trim();
-
-    if (mergedReply) finalSummary = mergedReply;
-  }
-
-  // Strip any accidental markdown bold/headers to keep it crisp plain text
-  const cleanPlain = finalSummary
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .trim();
-
-  postMsg({
-    type: 'summary-complete',
-    summary: cleanPlain,
-    mode: 'llm',
   });
 }
 
@@ -576,11 +391,6 @@ self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage
         data.language,
         data.enableDiarization
       );
-      return;
-    }
-
-    if (data.type === 'summarize') {
-      await handleSummarize(data.transcriptText, data.languageHint);
     }
   } catch (err) {
     postMsg({
@@ -588,7 +398,7 @@ self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage
       message:
         err instanceof Error
           ? err.message
-          : 'Error inesperado durante el procesamiento local.',
+          : 'Erro inesperado durante o procesamento local.',
     });
   }
 });
